@@ -108,6 +108,7 @@ async function loadAi() {
   const server = a?.server || ISGY_AI_SERVER;
   $('aiOpen').href = server + '/konto';
   $('aiReg').href = server + '/konto?neu=1';
+  $('aiForgot').href = server + '/konto?vergessen';
   const on = !!a?.token;
   $('aiOn').hidden = !on;
   $('aiOff').hidden = on;

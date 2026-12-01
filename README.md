@@ -137,7 +137,7 @@ Der [MCP-Server](mcp/README.md) (`https://isgy-intern-plus.vercel.app/mcp`) verb
 | Kontoseite „Zugang hinterlegen“ · Tab „Passwort“ beim Anmelden ohne Konto | der **Benutzername**, mit dem du dich auf isgy-intern.de anmeldest, und dein **Portal-Passwort** |
 | Anmeldung über **Office 365** (Schüler) | nichts davon – die Erweiterung übergibt die Sitzung (mit Konto) oder du fügst einen **Verbindungscode** ein (ohne Konto: `Strg+K` → „🤖 KI-Verbindungscode kopieren“) |
 
-Ein Passwort-Zurücksetzen gibt es nicht; wer es vergisst, erstellt ein neues Konto. Auf der Kontoseite kannst du den gespeicherten Zugang entfernen, **überall abmelden** (alle KI-Assistenten und die Erweiterung) und das Konto samt Notizen löschen.
+Passwort vergessen? Auf der Anmeldeseite unter **„Passwort vergessen?“** bekommst du einen Link per E-Mail (eine Stunde gültig). Angemeldet kannst du es auf der Kontoseite unter „Sicherheit“ ändern. Außerdem kannst du dort den gespeicherten Zugang entfernen, **überall abmelden** (alle KI-Assistenten und die Erweiterung) und das Konto samt Notizen löschen.
 
 ## Datenschutz
 

@@ -1,9 +1,12 @@
 // Account pages (/konto…) and the extension API (/api/ext/…).
-import { register, login, accountFor, loadAccount, forget, credOf, saveCred, webToken, webPayload, extToken, extPayload, AccountError, WEB_DAYS } from './accounts.js';
+import { register, login, accountFor, loadAccount, forget, credOf, saveCred, webToken, webPayload, extToken, extPayload, AccountError, WEB_DAYS,
+  changePassword, resetTokenFor, checkResetToken, resetPassword, RESET_MINUTES } from './accounts.js';
+import { mailEnabled, sendMail, MailError } from './mail.js';
+import { SITE } from './site.js';
 import { db, DbError, dbEnabled } from './db.js';
 import { credentialsFromForm, sessionCred, loginErrorText } from './oauth.js';
 import { Portal, AuthError, PortalError } from './portal.js';
-import { accountAuthPage, accountPage, errorPage } from './pages.js';
+import { accountAuthPage, accountPage, errorPage, forgotPage, resetPage } from './pages.js';
 
 const html = (status, body, extra = {}) => ({ status, html: body, ...extra });
 const json = (status, body) => ({ status, json: body });
@@ -15,7 +18,7 @@ const signOut = (origin) => cookie(origin, '', 0);
 // Only same-site paths that belong to the login flows may be used as "next".
 const safeNext = (n) => (/^\/(authorize|schluessel)(\?|$)/.test(String(n || '')) ? String(n) : '');
 
-const known = (e) => e instanceof AccountError || e instanceof DbError || e instanceof AuthError || e instanceof PortalError;
+const known = (e) => e instanceof AccountError || e instanceof MailError || e instanceof DbError || e instanceof AuthError || e instanceof PortalError;
 const logUnknown = (where, e) => { if (!known(e)) console.error(`[${where}]`, e); };
 
 async function me(cookieHeader) {
@@ -28,11 +31,63 @@ async function dashboard(origin, acc, extra = {}) {
   return html(200, accountPage({ origin, acc, cred: credOf(acc), notes, ...extra }));
 }
 
+const OK = {
+  zugang: 'isgy-intern-Zugang gespeichert.',
+  neu: 'Konto erstellt. Hinterlege jetzt deinen isgy-intern-Zugang oder verbinde die Erweiterung.',
+  passwort: 'Neues Passwort gespeichert.',
+  'passwort-ueberall': 'Neues Passwort gespeichert. Alle KI-Assistenten und die Erweiterung wurden abgemeldet – melde sie mit dem neuen Passwort wieder an.',
+};
+
+// ---------- password reset by e-mail ----------
+// The link must point at our own site, never at whatever Host header the request carried.
+const linkOrigin = (origin) => (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? origin : SITE);
+// Best effort against mail floods: one e-mail per address every few minutes (per warm function instance).
+const SENT = new Map();
+const THROTTLE_MS = 3 * 60e3;
+
+const resetMail = (link) => ({
+  subject: 'Passwort zurücksetzen – ISGY Intern Plus',
+  text: `Hallo,\n\njemand (hoffentlich du) möchte das Passwort deines ISGY-KI-Kontos zurücksetzen. Über diesen Link legst du ein neues fest:\n\n${link}\n\nDer Link ist ${RESET_MINUTES} Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail einfach – dein Passwort bleibt dann unverändert.\n\nISGY Intern Plus`,
+  html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1d1b16;max-width:520px">
+<p>Hallo,</p><p>jemand (hoffentlich du) möchte das Passwort deines ISGY-KI-Kontos zurücksetzen.</p>
+<p><a href="${link}" style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600">Neues Passwort festlegen</a></p>
+<p style="color:#6b665c;font-size:13px">Der Link ist ${RESET_MINUTES} Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail einfach – dein Passwort bleibt dann unverändert.</p>
+<p style="color:#6b665c;font-size:13px">ISGY Intern Plus</p></div>`,
+});
+
+async function forgotPost(origin, form) {
+  if (!mailEnabled()) return html(200, forgotPage({ unavailable: true }));
+  const email = String(form.email || '').trim().toLowerCase();
+  if (!email) return html(200, forgotPage({ error: 'Bitte deine E-Mail-Adresse eingeben.' }));
+  const last = SENT.get(email);
+  if (!last || Date.now() - last > THROTTLE_MS) {
+    try {
+      const token = await resetTokenFor(email);
+      if (token) {
+        SENT.set(email, Date.now());
+        if (SENT.size > 1000) SENT.delete(SENT.keys().next().value);
+        await sendMail({ to: email, ...resetMail(`${linkOrigin(origin)}/konto?reset=${token}`) });
+      }
+    } catch (e) {
+      SENT.delete(email);
+      logUnknown('vergessen', e);
+      return html(200, forgotPage({ email, error: e instanceof MailError ? e.message : loginErrorText(e) }));
+    }
+  }
+  // Same answer whether or not the address has an account.
+  return html(200, forgotPage({ sent: email }));
+}
+
 export async function kontoGet(origin, q, cookieHeader) {
   if (!dbEnabled()) return html(503, errorPage('Konten nicht verfügbar', 'Auf diesem Server sind keine Konten eingerichtet.'));
+  if (q.vergessen !== undefined) return html(200, forgotPage({ unavailable: !mailEnabled() }));
+  if (q.reset) {
+    const row = await checkResetToken(q.reset);
+    return html(200, row ? resetPage({ token: q.reset, email: row.email }) : forgotPage({ unavailable: !mailEnabled(), error: 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere hier einen neuen an.' }));
+  }
   const acc = await me(cookieHeader);
-  if (!acc) return html(200, accountAuthPage({ register: !!q.neu, next: safeNext(q.next) }));
-  return dashboard(origin, acc, { message: q.ok === 'zugang' ? 'isgy-intern-Zugang gespeichert.' : q.ok === 'neu' ? 'Konto erstellt. Hinterlege jetzt deinen isgy-intern-Zugang oder verbinde die Erweiterung.' : '' });
+  if (!acc) return html(200, accountAuthPage({ register: !!q.neu, next: safeNext(q.next), forgot: mailEnabled() }));
+  return dashboard(origin, acc, { message: OK[q.ok] || '' });
 }
 
 export async function kontoPost(origin, action, form, cookieHeader) {
@@ -45,7 +100,19 @@ export async function kontoPost(origin, action, form, cookieHeader) {
       return redirect(next || (action === 'registrieren' ? '/konto?ok=neu' : '/konto'), { cookie: signIn(origin, a) });
     } catch (e) {
       logUnknown('konto', e);
-      return html(200, accountAuthPage({ register: action === 'registrieren', email: form.email, next, error: loginErrorText(e) }));
+      return html(200, accountAuthPage({ register: action === 'registrieren', email: form.email, next, error: loginErrorText(e), forgot: mailEnabled() }));
+    }
+  }
+  if (action === 'vergessen') return forgotPost(origin, form);
+  if (action === 'neues-passwort') {
+    const everywhere = form.everywhere === '1';
+    try {
+      const a = await resetPassword(form.token, form.password, form.password2, { everywhere });
+      return redirect(everywhere ? '/konto?ok=passwort-ueberall' : '/konto?ok=passwort', { cookie: signIn(origin, a) });
+    } catch (e) {
+      logUnknown('neues-passwort', e);
+      const row = await checkResetToken(form.token).catch(() => null);
+      return html(200, row ? resetPage({ token: form.token, email: row.email, error: loginErrorText(e) }) : forgotPage({ unavailable: !mailEnabled(), error: loginErrorText(e) }));
     }
   }
 
@@ -62,6 +129,16 @@ export async function kontoPost(origin, action, form, cookieHeader) {
         logUnknown('zugang', e);
         return dashboard(origin, await loadAccount(acc.id, { fresh: true }), { error: loginErrorText(e), mode: form.mode });
       }
+    case 'passwort': {
+      const everywhere = form.everywhere === '1';
+      try {
+        const a = await changePassword(acc, form.current, form.password, form.password2, { everywhere });
+        return redirect(everywhere ? '/konto?ok=passwort-ueberall' : '/konto?ok=passwort', { cookie: signIn(origin, a) });
+      } catch (e) {
+        logUnknown('passwort', e);
+        return dashboard(origin, acc, { error: loginErrorText(e), pwOpen: true });
+      }
+    }
     case 'zugang-entfernen':
       await saveCred(acc.id, null);
       return redirect('/konto');
