@@ -1,6 +1,6 @@
 // Accounts: e-mail + password (scrypt), the isgy-intern login stored AES-GCM-encrypted in Supabase,
 // and the stateless tokens that point at an account (web cookie, extension token, OAuth tokens).
-import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scrypt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { seal, unseal } from './crypto.js';
 import { db, DbError } from './db.js';
 
@@ -25,11 +25,16 @@ export async function checkPassword(pw, stored) {
 export const normEmail = (e) => String(e || '').trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+function checkNewPassword(pw, pw2) {
+  if (String(pw || '').length < 8) throw new AccountError('Das Passwort muss mindestens 8 Zeichen lang sein.');
+  if (String(pw).length > 200) throw new AccountError('Das Passwort ist zu lang (höchstens 200 Zeichen).');
+  if (pw2 !== undefined && pw !== pw2) throw new AccountError('Die beiden Passwörter stimmen nicht überein.');
+}
+
 export async function register(email, pw, pw2) {
   email = normEmail(email);
   if (!EMAIL_RE.test(email) || email.length > 200) throw new AccountError('Bitte eine gültige E-Mail-Adresse eingeben.');
-  if (String(pw || '').length < 8) throw new AccountError('Das Passwort muss mindestens 8 Zeichen lang sein.');
-  if (pw2 !== undefined && pw !== pw2) throw new AccountError('Die beiden Passwörter stimmen nicht überein.');
+  checkNewPassword(pw, pw2);
   try {
     const id = await db.createAccount(email, await hashPassword(pw));
     return { id, tv: 1 };
@@ -46,6 +51,43 @@ export async function login(email, pw) {
   const ok = await checkPassword(String(pw || ''), row?.pw_hash || DUMMY);
   if (!row || !ok) throw new AccountError('E-Mail-Adresse oder Passwort ist falsch.');
   return { id: row.id, tv: row.token_version };
+}
+
+// New password for a signed-in account (current password required). `everywhere` also signs out every
+// AI assistant and the extension; the caller then needs a fresh token with the returned tv.
+export async function changePassword(acc, current, pw, pw2, { everywhere = false } = {}) {
+  const row = await db.accountByEmail(acc.email);
+  if (!row || !(await checkPassword(String(current || ''), row.pw_hash))) throw new AccountError('Das aktuelle Passwort ist falsch.');
+  checkNewPassword(pw, pw2);
+  await db.updateAccount(acc.id, { pw_hash: await hashPassword(pw), ...(everywhere ? { bump: true } : {}) });
+  forget(acc.id);
+  return { id: acc.id, tv: row.token_version + (everywhere ? 1 : 0) };
+}
+
+// "Passwort vergessen": a link valid for one hour. It carries a fingerprint of the current password hash, so it
+// stops working as soon as the password has been changed (single use, and older links die too).
+export const RESET_MINUTES = 60;
+const fingerprint = (pwHash) => createHash('sha256').update(String(pwHash)).digest('base64url').slice(0, 22);
+export async function resetTokenFor(email) {
+  email = normEmail(email);
+  if (!EMAIL_RE.test(email)) return null;
+  const row = await db.accountByEmail(email);
+  return row ? seal('reset', { e: email, f: fingerprint(row.pw_hash) }, RESET_MINUTES * 60) : null;
+}
+// Returns the account row ({id, pw_hash, token_version}) and e-mail for a valid link, otherwise null.
+export async function checkResetToken(token) {
+  const p = unseal('reset', token);
+  if (!p?.e) return null;
+  const row = await db.accountByEmail(p.e);
+  return row && fingerprint(row.pw_hash) === p.f ? { ...row, email: p.e } : null;
+}
+export async function resetPassword(token, pw, pw2, { everywhere = false } = {}) {
+  const row = await checkResetToken(token);
+  if (!row) throw new AccountError('Der Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen an.');
+  checkNewPassword(pw, pw2);
+  await db.updateAccount(row.id, { pw_hash: await hashPassword(pw), ...(everywhere ? { bump: true } : {}) });
+  forget(row.id);
+  return { id: row.id, tv: row.token_version + (everywhere ? 1 : 0) };
 }
 
 // Short cache so one MCP request doesn't hit the database several times.

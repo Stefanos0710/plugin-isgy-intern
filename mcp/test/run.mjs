@@ -15,6 +15,9 @@ process.env.SUPABASE_URL = 'http://127.0.0.1:4200';
 process.env.SUPABASE_KEY = KEY;
 process.env.SUPABASE_API_SECRET = API_SECRET;
 process.env.MCP_SECRET = 'test-secret-0123456789-0123456789-abcdef';
+process.env.RESEND_API_KEY = 're_test';
+process.env.MAIL_FROM = 'ISGY Intern Plus <konto@example.org>';
+process.env.MAIL_API_URL = 'http://127.0.0.1:4300/emails';
 const { default: handler } = await import('../api/index.js');
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
@@ -23,6 +26,16 @@ const { UnauthorizedError } = await import('@modelcontextprotocol/sdk/client/aut
 const mock = await startMock(4100);
 const supa = await startSupabase(4200);
 const server = createServer(handler).listen(3100);
+// Fake Resend: records the e-mails the server sends.
+const mails = [];
+const mailSrv = createServer(async (req, res) => {
+  let b = '';
+  for await (const c of req) b += c;
+  if (req.headers.authorization !== 'Bearer re_test') { res.writeHead(401); return res.end(); }
+  mails.push(JSON.parse(b));
+  res.writeHead(200, { 'content-type': 'application/json' });
+  res.end('{"id":"m1"}');
+}).listen(4300);
 const BASE = 'http://localhost:3100';
 const MCP = new URL(BASE + '/mcp');
 let failures = 0;
@@ -374,6 +387,62 @@ await step('sign out everywhere → all account tokens stop working', async () =
   assert.equal(rt.status, 400);
 });
 
+await step('forgot password: e-mail link sets a new password once', async () => {
+  const PW2 = 'neuespasswort2';
+  let page = await (await web('/konto')).text();
+  assert.ok(page.includes('href="/konto?vergessen"'));
+  assert.match(await (await web('/konto?vergessen')).text(), /Link schicken/);
+  // unknown address: same answer, no e-mail
+  let r = await web('/konto/vergessen', { email: 'niemand@example.org' });
+  assert.match(await r.text(), /Wenn es für <b>niemand@example\.org<\/b> ein Konto gibt/);
+  assert.equal(mails.length, 0);
+  r = await web('/konto/vergessen', { email: EMAIL });
+  assert.match(await r.text(), /ein Konto gibt/);
+  assert.equal(mails.length, 1);
+  assert.deepEqual(mails[0].to, ['max@example.org']);
+  assert.equal(mails[0].from, process.env.MAIL_FROM);
+  const link = mails[0].text.match(/http:\/\/localhost:3100\/konto\?reset=\S+/)?.[0];
+  assert.ok(link && mails[0].html.includes(link), mails[0].text);
+  // throttled: no second e-mail right away
+  await web('/konto/vergessen', { email: EMAIL });
+  assert.equal(mails.length, 1);
+  const token = new URL(link).searchParams.get('reset');
+  page = await (await web(link.replace('http://localhost:3100', ''))).text();
+  assert.match(page, /Neues Passwort festlegen/);
+  assert.match(page, /max@example\.org/);
+  r = await web('/konto/neues-passwort', { token, password: PW2, password2: 'anders123' });
+  assert.match(await r.text(), /stimmen nicht überein/);
+  r = await web('/konto/neues-passwort', { token: token.slice(0, 20) + (token[20] === 'A' ? 'B' : 'A') + token.slice(21), password: PW2, password2: PW2 });
+  assert.match(await r.text(), /abgelaufen oder wurde schon benutzt/);
+  const tv = [...dbState.accounts.values()][0].token_version;
+  r = await web('/konto/neues-passwort', { token, password: PW2, password2: PW2 });
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('location'), '/konto?ok=passwort');
+  assert.match(await (await web('/konto?ok=passwort')).text(), /Neues Passwort gespeichert/);
+  assert.equal([...dbState.accounts.values()][0].token_version, tv, 'no sign-out without the checkbox');
+  // link works only once; old password is gone
+  r = await web('/konto/neues-passwort', { token, password: 'drittespw3', password2: 'drittespw3' });
+  assert.match(await r.text(), /abgelaufen oder wurde schon benutzt/);
+  assert.match(await (await web(link.replace('http://localhost:3100', ''))).text(), /abgelaufen oder wurde schon benutzt/);
+  assert.match(await (await web('/konto/anmelden', { email: EMAIL, password: PW })).text(), /E-Mail-Adresse oder Passwort ist falsch/);
+  assert.equal((await web('/konto/anmelden', { email: EMAIL, password: PW2 })).status, 303);
+});
+
+await step('change password on the account page', async () => {
+  const PW2 = 'neuespasswort2';
+  let r = await web('/konto/passwort', { current: 'falsch!!', password: PW, password2: PW });
+  assert.match(await r.text(), /aktuelle Passwort ist falsch/);
+  r = await web('/konto/passwort', { current: PW2, password: 'kurz', password2: 'kurz' });
+  assert.match(await r.text(), /mindestens 8 Zeichen/);
+  const tv = [...dbState.accounts.values()][0].token_version;
+  r = await web('/konto/passwort', { current: PW2, password: PW, password2: PW, everywhere: '1' });
+  assert.equal(r.status, 303);
+  assert.equal([...dbState.accounts.values()][0].token_version, tv + 1, 'signed out everywhere');
+  // the fresh cookie still works
+  assert.match(await (await web('/konto?ok=passwort-ueberall')).text(), /Alle KI-Assistenten und die Erweiterung wurden abgemeldet/);
+  assert.equal((await web('/konto/anmelden', { email: EMAIL, password: PW })).status, 303);
+});
+
 await step('delete account', async () => {
   let r = await web('/konto/anmelden', { email: EMAIL, password: PW });
   assert.equal(r.status, 303);
@@ -535,6 +604,6 @@ await step('start page (/) and AI page (/mcp); MCP clients still get the endpoin
   assert.equal((await (await fetch(BASE + '/.well-known/oauth-protected-resource')).json()).resource_documentation, BASE + '/mcp');
 });
 
-server.close(); mock.close(); supa.close();
+server.close(); mock.close(); supa.close(); mailSrv.close();
 console.log(failures ? `\n${failures} Fehler` : '\nAlle Tests bestanden.');
 process.exit(failures ? 1 : 0);

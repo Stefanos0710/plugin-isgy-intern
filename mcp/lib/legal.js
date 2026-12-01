@@ -2,6 +2,7 @@
 // so the postal address is not part of the public repository.
 import { operator, LEGAL_UPDATED, REPO, SITE } from './site.js';
 import { legalPage } from './pages.js';
+import { mailEnabled } from './mail.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -33,6 +34,7 @@ ${address(o)}
 
 export function datenschutzPage() {
   const o = operator();
+  const mails = mailEnabled();
   return legalPage('Datenschutzerklärung – ISGY Intern Plus', `
 <h1>Datenschutzerklärung</h1>
 <p class="stand">Stand: ${LEGAL_UPDATED}</p>
@@ -61,7 +63,7 @@ ${address(o)}
 <li>technische Zeitstempel (Erstellung, letzte Zugangs-Aktualisierung, letzte Synchronisierung der Erweiterung);</li>
 <li>deine <b>Aufgaben und Notizen</b> (Text, Fälligkeitsdatum, erledigt-Status, Zeitstempel, ob von dir oder vom KI-Assistenten angelegt).</li>
 </ul>
-<p><b>Zweck:</b> dein Konto bereitstellen, deinen KI-Assistenten mit deinen Schuldaten verbinden und Notizen synchronisieren. <b>Rechtsgrundlage:</b> Art. 6 Abs. 1 lit. b DSGVO (Nutzung des von dir gewünschten Dienstes). Es gibt keine E-Mail-Bestätigung und keine Werbe-E-Mails; ich schreibe dir nicht ungefragt.</p>
+<p><b>Zweck:</b> dein Konto bereitstellen, deinen KI-Assistenten mit deinen Schuldaten verbinden und Notizen synchronisieren. <b>Rechtsgrundlage:</b> Art. 6 Abs. 1 lit. b DSGVO (Nutzung des von dir gewünschten Dienstes). Es gibt keine E-Mail-Bestätigung und keine Werbe-E-Mails; ich schreibe dir nicht ungefragt.${mails ? ' Eine E-Mail bekommst du nur, wenn du selbst unter „Passwort vergessen?“ einen Link zum Zurücksetzen anforderst; sie enthält diesen Link (1 Stunde gültig) und wird über den Versanddienst Resend verschickt (siehe Abschnitt 9).' : ''}</p>
 <p><b>Speicherdauer:</b> bis du das Konto selbst löschst (Kontoseite → „Konto löschen“ – dabei werden Zugang und Notizen endgültig gelöscht). Einen gespeicherten Zugang kannst du jederzeit einzeln entfernen; „Überall abmelden“ macht alle Verbindungen ungültig.</p>
 
 <h2>5. Zugriff auf das Schulportal isgy-intern.de</h2>
@@ -81,6 +83,7 @@ ${address(o)}
 <tr><th>Anbieter</th><th>Zweck</th><th>Hinweis</th></tr>
 <tr><td>Vercel Inc., USA</td><td>Hosting der Website und des Servers</td><td>Funktionen laufen in der Region Frankfurt (fra1); Auftragsverarbeitung, Drittlandübermittlung auf Basis von Standardvertragsklauseln bzw. EU-US Data Privacy Framework</td></tr>
 <tr><td>Supabase Inc., USA</td><td>Datenbank für Konten und Notizen</td><td>Projekt in der Region Frankfurt (eu-central-1); Auftragsverarbeitung, Standardvertragsklauseln</td></tr>
+${mails ? '<tr><td>Resend (Plus Five Five, Inc.), USA</td><td>Versand der E-Mail zum Zurücksetzen des Passworts</td><td>Nur wenn du einen Link anforderst; übermittelt werden deine E-Mail-Adresse und der Inhalt der E-Mail. Auftragsverarbeitung, Standardvertragsklauseln</td></tr>' : ''}
 <tr><td>GitHub (Microsoft), USA</td><td>Nur verlinkt (Quellcode, Anleitung)</td><td>Daten werden erst übertragen, wenn du den Link anklickst</td></tr>
 </table>
 <p>Eine Weitergabe an sonstige Dritte findet nicht statt.</p>

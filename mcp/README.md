@@ -70,7 +70,7 @@ Dazu gibt es fertige **Prompts** (in Claude über das „+“-Menü): *Mein Schu
 - Von isgy-intern.de wird nur gelesen. Schreiben kann der KI-Assistent nur die eigenen Notizen.
 - Auf der Kontoseite: Zugang entfernen, „Überall abmelden“ (macht alle Tokens von KI-Assistenten und Erweiterung ungültig) und Konto samt Notizen löschen.
 - Vollständige Angaben: [Datenschutzerklärung](https://isgy-intern-plus.vercel.app/datenschutz) und [Impressum](https://isgy-intern-plus.vercel.app/impressum).
-- Es gibt keine E-Mail-Bestätigung und kein Passwort-Zurücksetzen. Das Ganze ist inoffiziell und kein Angebot der Schule.
+- Es gibt keine E-Mail-Bestätigung. E-Mails verschickt der Server nur für „Passwort vergessen?“ (über Resend, nur wenn eingerichtet): Der Link ist eine Stunde gültig, enthält keinen Datenbank-Eintrag, sondern ein mit `MCP_SECRET` verschlüsseltes Token mit einem Fingerabdruck des aktuellen Passwort-Hashes – nach dem Ändern des Passworts ist er also wertlos. Das Ganze ist inoffiziell und kein Angebot der Schule.
 
 ## Website & SEO
 
@@ -88,6 +88,7 @@ Ordner `mcp/` als eigenes Vercel-Projekt (Root Directory `mcp`, Framework „Oth
 | --- | --- |
 | `MCP_SECRET` | **Pflicht**, zufällig, ≥ 32 Zeichen (`node -e "console.log(crypto.randomBytes(48).toString('base64url'))"`) |
 | `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_API_SECRET` | für Konten: Projekt-URL, publishable/anon key und ein zufälliges Geheimnis. Datenbank einmalig mit [supabase/0001_accounts_notes.sql](supabase/0001_accounts_notes.sql) einrichten und den SHA-256 des Geheimnisses eintragen (`insert into private.config values ('api_secret_sha256', '<hex>')`). Ohne diese Variablen läuft der Server ohne Konten. |
+| `RESEND_API_KEY`, `MAIL_FROM` | optional, für „Passwort vergessen?“: API-Key von [Resend](https://resend.com) und der Absender auf einer dort verifizierten Domain (z. B. `ISGY Intern Plus <konto@example.org>`). Ohne sie gibt es kein Zurücksetzen per E-Mail (Passwort ändern auf der Kontoseite geht trotzdem), und Datenschutzerklärung und Anmeldeseite erwähnen es nicht. |
 | `ISGY_KUERZEL_PDF` | optional: Pfad der Kürzel-PDF, falls die automatische Suche sie nicht findet |
 | `ISGY_BASE_URL`, `PUBLIC_URL` | optional, nur für Tests / eigene Domain |
 | `OPERATOR_NAME`, `OPERATOR_STREET`, `OPERATOR_CITY`, `OPERATOR_EMAIL` | Angaben für Impressum und Datenschutzerklärung (`/impressum`, `/datenschutz`). Stehen bewusst nur in der Vercel-Konfiguration, nicht im Repository. |

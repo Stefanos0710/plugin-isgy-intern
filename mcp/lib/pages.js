@@ -445,7 +445,7 @@ export function keyResultPage({ origin, key, days }) {
 }
 
 // ---------- account ----------
-export function accountAuthPage({ error, email = '', register = false, next = '' }) {
+export function accountAuthPage({ error, email = '', register = false, next = '', forgot = false }) {
   const hidden = next ? `<input type="hidden" name="next" value="${esc(next)}">` : '';
   const err = error ? `<div class="alert" role="alert">${I.alert}<span>${esc(error)}</span></div>` : '';
   return layout(register ? 'Konto erstellen' : 'Anmelden', `
@@ -458,15 +458,56 @@ export function accountAuthPage({ error, email = '', register = false, next = ''
 <div class="pane p-login"><form method="post" action="/konto/anmelden" data-busy novalidate>${hidden}
 <div class="field"><label for="le">E-Mail</label><input class="input" type="email" id="le" name="email" autocomplete="email" autocapitalize="none" value="${esc(email)}"></div>
 <div class="field"><label for="lp">Passwort</label><div class="pw"><input class="input" type="password" id="lp" name="password" autocomplete="current-password"><button type="button" data-reveal="lp">Anzeigen</button></div></div>
-${register ? '' : err}<button class="btn block" type="submit">${I.lock}Anmelden</button></form></div>
+${register ? '' : err}<button class="btn block" type="submit">${I.lock}Anmelden</button>
+${forgot ? '<p class="hint center"><a href="/konto?vergessen">Passwort vergessen?</a></p>' : ''}</form></div>
 <div class="pane p-reg"><form method="post" action="/konto/registrieren" data-busy novalidate>${hidden}
 <div class="field"><label for="re">E-Mail</label><input class="input" type="email" id="re" name="email" autocomplete="email" autocapitalize="none" value="${esc(email)}"></div>
 <div class="field"><label for="rp">Passwort <span class="muted-i">(mind. 8 Zeichen, nicht dein isgy-intern-Passwort)</span></label><div class="pw"><input class="input" type="password" id="rp" name="password" autocomplete="new-password" minlength="8"><button type="button" data-reveal="rp">Anzeigen</button></div></div>
 <div class="field"><label for="rp2">Passwort wiederholen</label><input class="input" type="password" id="rp2" name="password2" autocomplete="new-password"></div>
 ${register ? err : ''}<button class="btn block" type="submit">${I.key}Konto erstellen</button>
-<p class="hint">Es gibt keine Passwort-Zurücksetzung per E-Mail. Wenn du dein Passwort vergisst, erstelle einfach ein neues Konto.</p></form></div>
+${forgot ? '<p class="hint">Passwort vergessen? Dann kannst du es dir per E-Mail zurücksetzen lassen – gib deshalb eine Adresse an, die du wirklich abrufst.</p>' : '<p class="hint">Es gibt keine Passwort-Zurücksetzung per E-Mail. Wenn du dein Passwort vergisst, erstelle einfach ein neues Konto.</p>'}</form></div>
 </div>
 <p class="fine">${I.shield}<span>Gespeichert wird nur: E-Mail, Passwort-Hash, dein isgy-intern-Login (verschlüsselt) und deine Notizen. Konto jederzeit löschbar.</span></p>`);
+}
+
+// "Passwort vergessen": ask for the e-mail address, then confirm (same text whether or not an account exists).
+export function forgotPage({ email = '', error = '', sent = '', unavailable = false } = {}) {
+  const err = error ? `<div class="alert" role="alert">${I.alert}<span>${esc(error)}</span></div>` : '';
+  const body = unavailable
+    ? `${err}<p class="intro">Auf diesem Server ist kein E-Mail-Versand eingerichtet, deshalb lässt sich das Passwort nicht zurücksetzen. Erstelle einfach ein neues Konto und hinterlege deinen isgy-intern-Zugang dort noch einmal.</p>
+<a class="btn block" href="/konto?neu=1">${I.key}Neues Konto erstellen</a>`
+    : sent
+      ? `<div class="alert ok" role="status">${I.check}<span>Wenn es für <b>${esc(sent)}</b> ein Konto gibt, ist jetzt eine E-Mail mit einem Link unterwegs.</span></div>
+<p class="hint">Der Link ist eine Stunde gültig. Nichts angekommen? Schau im Spam-Ordner nach und prüfe die Adresse – nach ein paar Minuten kannst du es erneut versuchen.</p>
+<p class="hint center"><a href="/konto">Zurück zur Anmeldung</a></p>`
+      : `<p class="intro">Gib die E-Mail-Adresse deines ISGY-KI-Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.</p>
+<form method="post" action="/konto/vergessen" data-busy novalidate>
+<div class="field"><label for="fe">E-Mail</label><input class="input" type="email" id="fe" name="email" autocomplete="email" autocapitalize="none" value="${esc(email)}" required></div>
+${err}<button class="btn block" type="submit">${I.key}Link schicken</button></form>
+<p class="hint center"><a href="/konto">Zurück zur Anmeldung</a></p>`;
+  return layout('Passwort vergessen', `
+<div class="connect" aria-hidden="true"><img class="av" src="/assets/logo-96.png" width="48" height="48" alt=""></div>
+<h1>Passwort vergessen</h1>
+${body}`);
+}
+
+const everywhereBox = '<label class="chk"><input type="checkbox" name="everywhere" value="1"> Auch alle KI-Assistenten und die Erweiterung abmelden</label>';
+const newPwFields = (p) => `<div class="field"><label for="${p}1">Neues Passwort <span class="muted-i">(mind. 8 Zeichen, nicht dein isgy-intern-Passwort)</span></label><div class="pw"><input class="input" type="password" id="${p}1" name="password" autocomplete="new-password" minlength="8" required><button type="button" data-reveal="${p}1">Anzeigen</button></div></div>
+<div class="field"><label for="${p}2">Neues Passwort wiederholen</label><input class="input" type="password" id="${p}2" name="password2" autocomplete="new-password" required></div>`;
+
+// Target of the link in the e-mail.
+export function resetPage({ token, email, error = '' }) {
+  return layout('Neues Passwort', `
+<div class="connect" aria-hidden="true"><img class="av" src="/assets/logo-96.png" width="48" height="48" alt=""></div>
+<h1>Neues Passwort festlegen</h1>
+<p class="intro">Für das Konto <b>${esc(email)}</b>.</p>
+<form method="post" action="/konto/neues-passwort" data-busy novalidate>
+<input type="hidden" name="token" value="${esc(token)}">
+<input type="email" name="email" value="${esc(email)}" autocomplete="username" hidden>
+${newPwFields('np')}
+${everywhereBox}
+${error ? `<div class="alert" role="alert">${I.alert}<span>${esc(error)}</span></div>` : ''}<button class="btn block" type="submit">${I.lock}Passwort speichern</button></form>
+<p class="fine">${I.shield}<span>Dein gespeicherter isgy-intern-Zugang und deine Notizen bleiben erhalten. Verbundene KI-Assistenten und die Erweiterung bleiben angemeldet, außer du setzt das Häkchen.</span></p>`);
 }
 
 const ago = (d) => {
@@ -479,7 +520,7 @@ const ago = (d) => {
 };
 const status = (ok, text) => `<span class="st ${ok ? 'ok' : 'warn'}">${ok ? I.check : I.alert}${text}</span>`;
 
-export function accountPage({ origin, acc, cred, notes = [], error, message, mode }) {
+export function accountPage({ origin, acc, cred, notes = [], error, message, mode, pwOpen = false }) {
   const credText = !cred
     ? status(false, 'Noch kein isgy-intern-Login hinterlegt')
     : cred.m === 'pw'
@@ -525,8 +566,14 @@ ${notes.length ? `<ul class="nlist">${open.slice(0, 12).map((n) => `<li><span cl
 <p class="hint">URL in Claude, ChatGPT oder Gemini CLI eintragen und bei der Anmeldung <b>„Konto“</b> wählen. <a href="/mcp#einrichten">Anleitung</a></p>
 </div>
 
-<details class="danger"><summary>Sicherheit &amp; Konto löschen</summary>
-<form method="post" action="/konto/ueberall-abmelden"><p class="hint">Meldet alle KI-Assistenten und die Erweiterung ab (z. B. wenn ein Gerät verloren ging).</p><button class="btn ghost" type="submit">Überall abmelden</button></form>
+<details class="danger"${pwOpen ? ' open' : ''}><summary>Sicherheit &amp; Konto löschen</summary>
+<form method="post" action="/konto/passwort" data-busy novalidate><p class="hint"><b>Passwort ändern</b> – für die Anmeldung hier, in der Erweiterung und bei KI-Assistenten.</p>
+<input type="email" name="email" value="${esc(acc.email)}" autocomplete="username" hidden>
+<div class="field"><label for="cp">Aktuelles Passwort</label><div class="pw"><input class="input" type="password" id="cp" name="current" autocomplete="current-password" required><button type="button" data-reveal="cp">Anzeigen</button></div></div>
+${newPwFields('cn')}
+${everywhereBox}
+<button class="btn ghost" type="submit">${I.lock}Passwort ändern</button></form>
+<form method="post" action="/konto/ueberall-abmelden" style="margin-top:16px"><p class="hint">Meldet alle KI-Assistenten und die Erweiterung ab (z. B. wenn ein Gerät verloren ging).</p><button class="btn ghost" type="submit">Überall abmelden</button></form>
 <form method="post" action="/konto/loeschen" style="margin-top:16px"><p class="hint">Löscht das Konto, den gespeicherten Zugang und alle Notizen endgültig.</p>
 <label class="chk"><input type="checkbox" name="confirm" value="1" required> Ja, alles endgültig löschen</label>
 <button class="btn danger-btn" type="submit">Konto löschen</button></form>
