@@ -857,4 +857,16 @@
   }
   step('replaceCodes', replaceCodes);
   step('hideClutter', hideClutter);
+  // Update notice (the background script checks GitHub at most every 12 h).
+  step('update', async () => {
+    await chrome.runtime.sendMessage('update-check').catch(() => {});
+    const { update, updateDismissed } = await local.get(['update', 'updateDismissed']);
+    if (!update || updateDismissed === update.version) return;
+    const bar = document.createElement('div');
+    bar.id = 'ip-update';
+    const a = Object.assign(document.createElement('a'), { href: update.url, textContent: 'Herunterladen', target: '_blank', rel: 'noopener' });
+    const x = Object.assign(document.createElement('button'), { textContent: '×', title: 'Ausblenden', onclick: () => { bar.remove(); local.set({ updateDismissed: update.version }); } });
+    bar.append(`ISGY Intern Plus ${update.version} ist verfügbar. `, a, x);
+    document.body.append(bar);
+  });
 })();

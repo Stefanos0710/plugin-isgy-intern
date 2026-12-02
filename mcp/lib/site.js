@@ -14,7 +14,7 @@ export const CHROME_ZIP = `${REPO}/releases/latest/download/isgy-intern-plus-chr
 export const FIREFOX_FILE = `${REPO}/releases/latest/download/isgy-intern-plus-firefox.xpi`;
 export const AUTHOR = { name: 'Stefanos0710', url: 'https://github.com/Stefanos0710' };
 // Bump when the start page content changes (sitemap <lastmod>).
-export const UPDATED = '2026-12-02';
+export const UPDATED = '2026-12-03';
 
 // Who runs the site (Impressum / Datenschutz). Kept in environment variables (not in the public repository).
 export const operator = () => ({
@@ -40,7 +40,7 @@ export const DESCRIPTION = 'Kostenlose Browser-Erweiterung für isgy-intern.de: 
 export const MCP_TITLE = 'ISGY Intern im KI-Chat – für Claude, ChatGPT & Gemini';
 export const MCP_DESCRIPTION = 'Frag Claude, ChatGPT oder Gemini nach Stundenplan, Vertretungen, Hausaufgaben & Prüfungen von isgy-intern.de. Kostenloser MCP-Server, in einer Minute verbunden.';
 export const OG_ALT = 'ISGY Intern Plus: Dein Schulportal im KI-Chat – für Claude, ChatGPT und Gemini';
-export const VERSION = '1.5.3'; // extension version shown on the site (manifest.json)
+export const VERSION = '1.5.4'; // extension version shown on the site (manifest.json)
 
 // ---------- static assets (assets/ is bundled with the function, see vercel.json includeFiles) ----------
 // kit/ holds the start page's design system (CSS, JS modules, self-hosted fonts), copied from the taste-skill kit.

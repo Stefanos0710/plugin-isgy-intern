@@ -22,6 +22,7 @@ const ISGY_DEFAULTS = {
     'f=index.php?page=ext_downloads&view=default',
   accent: '#e8730c',
   modernTheme: true, // restyle all portal pages (src/theme.css)
+  updateCheck: true, // ask GitHub once in a while whether a newer release exists (src/background.js)
   pins: [], // [{href, label}]
 };
 

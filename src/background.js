@@ -55,7 +55,31 @@ async function aiSync({ session, notes }, sender) {
   return data;
 }
 
+// Update notice: GitHub's latest release vs. the installed version. Only the version number is compared; no user data is sent.
+const REPO = 'Stefanos0710/plugin-isgy-intern';
+const isNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function checkUpdate() {
+  const { updateCheck = true } = await chrome.storage.sync.get('updateCheck');
+  const { updateCheckedAt = 0 } = await chrome.storage.local.get('updateCheckedAt');
+  if (!updateCheck) { chrome.action.setBadgeText({ text: '' }); return chrome.storage.local.remove('update'); }
+  if (Date.now() - updateCheckedAt < 12 * 36e5) return;
+  await chrome.storage.local.set({ updateCheckedAt: Date.now() });
+  const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!r.ok) return;
+  const version = String((await r.json()).tag_name || '').replace(/^v/, '');
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+  const file = chrome.runtime.getURL('').startsWith('moz-') ? 'isgy-intern-plus-firefox.xpi' : 'isgy-intern-plus-chromium.zip';
+  const newer = isNewer(version, chrome.runtime.getManifest().version);
+  await chrome.storage.local.set({ update: newer ? { version, url: `https://github.com/${REPO}/releases/latest/download/${file}` } : null });
+  chrome.action.setBadgeText({ text: newer ? '1' : '' });
+  if (newer) chrome.action.setBadgeBackgroundColor({ color: '#e8730c' });
+}
+const safeCheck = () => checkUpdate().catch(() => {});
+chrome.runtime.onStartup.addListener(safeCheck);
+chrome.runtime.onInstalled.addListener(safeCheck);
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg === 'update-check') { checkUpdate().catch(() => {}).then(() => reply(true)); return true; }
   if (msg === 'open-options') chrome.runtime.openOptionsPage();
   if (msg?.type === 'ai-login') { aiLogin(msg).then(reply, (e) => reply({ error: e.message })); return true; }
   if (msg?.type === 'ai-pair') { aiPair().then(reply, (e) => reply({ error: e.message })); return true; }
