@@ -6,7 +6,7 @@
 // mark: the client's own logo (logo-96.png) · palette: the extension's own orange on warm paper (start.mjs brand),
 // type geist · radius round · ground sky · effect fluted-glass (hero frame) · card grounds silk-folds (features)
 // moment: pinned-chapters (#installieren; counter-rolls and iris-opens dealt first, re-dealt: no proof figures, one ground)
-import { SITE, REPO, FIREFOX_XPI, CHROME_ZIP, FIREFOX_FILE, NAME, TITLE, DESCRIPTION, AUTHOR, VERSION, logoSprite, brandIcon } from './site.js';
+import { SITE, REPO, FIREFOX_XPI, CHROME_ZIP, ANDROID_DL, NAME, TITLE, DESCRIPTION, AUTHOR, VERSION, logoSprite, brandIcon } from './site.js';
 import { head, esc, DISCLAIMER, TRADEMARKS } from './pages.js';
 
 const KIT = '/assets/kit';
@@ -355,7 +355,7 @@ export function homePage() {
       <div class="mo-pc__text">
         <h2 id="installieren-h">In 3 Schritten installiert</h2>
         <p class="t-lead inst-lead">Kein Bauen, kein Terminal. Auf Android läuft es in Firefox.</p>
-        <div class="btn-row inst-dl"><a class="btn btn--primary" href="${FIREFOX_XPI}">Für Firefox installieren</a><a class="btn btn--secondary" href="${CHROME_ZIP}" rel="noopener">ZIP für Chrome &amp; Co.</a><a class="btn btn--secondary" href="${FIREFOX_FILE}" rel="noopener">Datei für Android</a></div>
+        <div class="btn-row inst-dl"><a class="btn btn--primary" href="${FIREFOX_XPI}">Für Firefox installieren</a><a class="btn btn--secondary" href="${CHROME_ZIP}" rel="noopener">ZIP für Chrome &amp; Co.</a><a class="btn btn--secondary" href="${ANDROID_DL}">Datei für Android</a></div>
         <ol class="mo-pc__steps">
           <li class="mo-pc__step">
             <h3>Herunterladen</h3>

@@ -12,6 +12,10 @@ export const FIREFOX_XPI = '/download/firefox.xpi';
 // Assets of the newest GitHub release (fixed names, so the links never change): Chrome & Co. and Firefox for Android.
 export const CHROME_ZIP = `${REPO}/releases/latest/download/isgy-intern-plus-chromium.zip`;
 export const FIREFOX_FILE = `${REPO}/releases/latest/download/isgy-intern-plus-firefox.xpi`;
+// Android button: Firefox for Android gets the release file; other browsers are sent to get Firefox first.
+export const ANDROID_DL = '/download/android';
+// Where to get Firefox when a download link is opened in another browser (the .xpi only installs in Firefox).
+export const getFirefox = (ua) => (/Android/i.test(ua) ? 'https://play.google.com/store/apps/details?id=org.mozilla.firefox' : 'https://www.mozilla.org/de/firefox/new/');
 export const AUTHOR = { name: 'Stefanos0710', url: 'https://github.com/Stefanos0710' };
 // Bump when the start page content changes (sitemap <lastmod>).
 export const UPDATED = '2026-12-03';

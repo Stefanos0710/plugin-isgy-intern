@@ -596,6 +596,18 @@ await step('login page shows the real logo of the connecting assistant', async (
   }
 });
 
+await step('download buttons send other browsers to Firefox', async () => {
+  const go = async (path, ua) => { const r = await fetch(BASE + path, { redirect: 'manual', headers: { 'user-agent': ua } }); assert.equal(r.status, 302); assert.match(r.headers.get('cache-control'), /no-store/); return r.headers.get('location'); };
+  const chrome = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
+  const chromeAndroid = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
+  const fxAndroid = 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0';
+  assert.match(await go('/download/firefox.xpi', chrome), /mozilla\.org\/de\/firefox/);
+  assert.match(await go('/download/firefox.xpi', chromeAndroid), /play\.google\.com.*org\.mozilla\.firefox/);
+  assert.match(await go('/download/android', chromeAndroid), /play\.google\.com/);
+  assert.match(await go('/download/android', fxAndroid), /releases\/latest\/download\/isgy-intern-plus-firefox\.xpi$/);
+  assert.match(await (await fetch(BASE + '/')).text(), /href="\/download\/android"/);
+});
+
 await step('start page (/) and AI page (/mcp); MCP clients still get the endpoint', async () => {
   const home = await (await fetch(BASE + '/')).text();
   for (const id of ['funktionen', 'installieren', 'ki', 'datenschutz', 'faq']) assert.ok(home.includes(`id="${id}"`), 'section ' + id);
