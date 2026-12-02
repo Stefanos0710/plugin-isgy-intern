@@ -66,10 +66,15 @@ async function checkUpdate() {
   await chrome.storage.local.set({ updateCheckedAt: Date.now() });
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
   if (!r.ok) return;
-  const version = String((await r.json()).tag_name || '').replace(/^v/, '');
+  const rel = await r.json();
+  const version = String(rel.tag_name || '').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(version)) return;
-  const file = chrome.runtime.getURL('').startsWith('moz-') ? 'isgy-intern-plus-firefox.xpi' : 'isgy-intern-plus-chromium.zip';
-  const newer = isNewer(version, chrome.runtime.getManifest().version);
+  const firefox = chrome.runtime.getURL('').startsWith('moz-');
+  const file = firefox ? 'isgy-intern-plus-firefox.xpi' : 'isgy-intern-plus-chromium.zip';
+  // Firefox only installs files signed by Mozilla, which may come later than the release: announce the update once the
+  // signed file of exactly this version (isgy-intern-plus-<version>-firefox.xpi) is attached.
+  const ready = !firefox || (rel.assets || []).some((a) => a.name === `isgy-intern-plus-${version}-firefox.xpi`);
+  const newer = ready && isNewer(version, chrome.runtime.getManifest().version);
   await chrome.storage.local.set({ update: newer ? { version, url: `https://github.com/${REPO}/releases/latest/download/${file}` } : null });
   chrome.action.setBadgeText({ text: newer ? '1' : '' });
   if (newer) chrome.action.setBadgeBackgroundColor({ color: '#e8730c' });
