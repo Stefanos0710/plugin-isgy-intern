@@ -3,6 +3,7 @@ import { register, login, accountFor, loadAccount, forget, credOf, saveCred, web
   changePassword, resetTokenFor, checkResetToken, resetPassword, RESET_MINUTES } from './accounts.js';
 import { mailEnabled, sendMail, MailError } from './mail.js';
 import { SITE } from './site.js';
+import { seal, unseal } from './crypto.js';
 import { db, DbError, dbEnabled } from './db.js';
 import { credentialsFromForm, sessionCred, loginErrorText } from './oauth.js';
 import { Portal, AuthError, PortalError } from './portal.js';
@@ -163,6 +164,9 @@ const NOTE_FIELDS = (n) => ({
   updated: Number(n.updated) || 0, source: 'ext',
 });
 
+const PAIR_SECONDS = 120;
+const USED_PAIR = new Set();
+
 export async function extApi(action, body, authHeader) {
   if (!dbEnabled()) return json(503, { error: 'Konten sind auf diesem Server nicht eingerichtet.' });
   if (action === 'login') {
@@ -175,8 +179,19 @@ export async function extApi(action, body, authHeader) {
       return json(e instanceof AccountError ? 401 : 500, { error: loginErrorText(e) });
     }
   }
+  // QR pairing: a signed 2-minute code from a connected extension is exchanged for an extension token on the phone.
+  if (action === 'redeem') {
+    const p = unseal('pair', body?.code);
+    const acc = p && !USED_PAIR.has(body.code) ? await accountFor(p) : null;
+    if (!acc) return json(401, { error: 'Der QR-Code ist abgelaufen oder wurde schon benutzt. Bitte einen neuen erzeugen.' });
+    USED_PAIR.add(body.code); // ponytail: per warm instance only; the 2-minute lifetime bounds replays across instances
+    if (USED_PAIR.size > 200) USED_PAIR.delete(USED_PAIR.values().next().value);
+    return json(200, { token: extToken(acc), email: acc.email });
+  }
   const acc = await accountFor(extPayload(authHeader));
   if (!acc) return json(401, { error: 'Nicht (mehr) angemeldet. Bitte in den Einstellungen der Erweiterung neu anmelden.' });
+
+  if (action === 'pair') return json(200, { code: seal('pair', { acc: acc.id, tv: acc.tv ?? acc.token_version }, PAIR_SECONDS), expires: PAIR_SECONDS });
 
   if (action === 'sync') {
     const out = { email: acc.email };

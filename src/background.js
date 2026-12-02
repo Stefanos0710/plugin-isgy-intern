@@ -17,6 +17,20 @@ async function aiLogin({ email, password, server }) {
   await chrome.storage.local.set({ aiAccount: { server, token: data.token, email: data.email }, aiLastSync: 0 });
   return { ok: true, email: data.email };
 }
+// QR pairing: a connected browser asks for a 2-minute code (shown as QR); the phone swaps it for its own token.
+async function aiPair() {
+  const { aiAccount: a } = await chrome.storage.local.get('aiAccount');
+  if (!a?.token) return { error: 'Nicht verbunden.' };
+  const { status, data } = await aiCall('pair', {}, a.token, a.server).catch((e) => ({ status: 0, data: { error: e.message } }));
+  return status === 200 && data.code ? { code: data.code, expires: data.expires } : { error: data.error || `Server nicht erreichbar (${status}).` };
+}
+async function aiRedeem({ code, server }) {
+  if (!(await dcGranted())) return { error: 'Ohne deine Zustimmung zur Datenübertragung kann das KI-Konto nicht verbunden werden.' };
+  const { status, data } = await aiCall('redeem', { code }, null, server).catch((e) => ({ status: 0, data: { error: e.message } }));
+  if (status !== 200 || !data.token) return { error: data.error || `Verbinden fehlgeschlagen (${status}).` };
+  await chrome.storage.local.set({ aiAccount: { server, token: data.token, email: data.email }, aiLastSync: 0 });
+  return { ok: true, email: data.email };
+}
 // Firefox: the KI-Konto sends data only after the user agreed (optional data_collection_permissions, asked in the
 // settings). Other browsers have no such permission.
 const DC = chrome.runtime.getManifest().browser_specific_settings?.gecko?.data_collection_permissions?.optional || [];
@@ -44,6 +58,8 @@ async function aiSync({ session, notes }, sender) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg === 'open-options') chrome.runtime.openOptionsPage();
   if (msg?.type === 'ai-login') { aiLogin(msg).then(reply, (e) => reply({ error: e.message })); return true; }
+  if (msg?.type === 'ai-pair') { aiPair().then(reply, (e) => reply({ error: e.message })); return true; }
+  if (msg?.type === 'ai-redeem') { aiRedeem(msg).then(reply, (e) => reply({ error: e.message })); return true; }
   if (msg?.type === 'ai-sync') { aiSync(msg, sender).then(reply, (e) => reply({ error: e.message })); return true; }
   // Portal cookies for the AI connection code; content scripts can't read HttpOnly cookies.
   if (msg === 'portal-cookies') {

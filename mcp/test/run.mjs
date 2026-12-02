@@ -353,6 +353,17 @@ await step('extension: login + two-way note sync + session refresh', async () =>
   r = await api('sync', { session: { c: { PHPSESSID: 'x'.repeat(20) }, s: 'y', k: 'AppKey123' } }, extToken);
   assert.equal((await r.json()).credKind, 'pw');
   assert.equal(dbState.accounts.values().next().value.cred_kind, 'pw');
+  // QR pairing: connected extension makes a short-lived code, the phone swaps it once for its own token
+  assert.equal((await api('pair', {})).status, 401);
+  const pair = (await (await api('pair', {}, extToken)).json()).code;
+  assert.ok(pair);
+  assert.equal((await api('sync', {}, pair)).status, 401); // a pair code is not a token
+  assert.equal((await api('redeem', { code: extToken })).status, 401); // a token is not a pair code
+  r = await api('redeem', { code: pair });
+  const phone = await r.json();
+  assert.equal(phone.email, 'max@example.org');
+  assert.equal((await api('sync', {}, phone.token)).status, 200);
+  assert.equal((await api('redeem', { code: pair })).status, 401); // single use
   const page = await (await web('/konto')).text();
   assert.match(page, /Verbunden · zuletzt synchronisiert/);
   assert.match(page, /Mathe S\. 42/);

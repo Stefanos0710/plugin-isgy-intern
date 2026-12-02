@@ -72,6 +72,9 @@
     #ai .dot.err { background: #dc2626; box-shadow: 0 0 0 4px rgba(220, 38, 38, .15); }
     #ai a { color: var(--text); text-decoration-color: var(--line2); text-underline-offset: 3px; }
     #ai a:hover { text-decoration-color: var(--accent); }
+    #qrImg, #qrVideo { display: block; max-width: 100%; border-radius: 12px; margin: 6px 0; }
+    #qrImg { background: #fff; border: 1px solid var(--line2); }
+    #qrErr { color: #b42318; margin-left: 10px; }
     #aiErr, #aiCodeErr { color: #b42318; margin-left: 10px; }
     #aiCodeH { margin: 24px 0 10px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
     #aiCode { width: 100%; margin-bottom: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
@@ -87,6 +90,8 @@
       <div id="aiOn" hidden>
         <p class="on"><span class="dot" id="aiDot"></span><span>Verbunden als <b id="aiEmail"></b></span><span id="aiInfo" style="color:var(--muted)"></span></p>
         <p><button id="aiGrant" type="button" hidden>Datenübertragung erlauben</button> <button class="ghost" id="aiLogout" type="button">Abmelden</button> <a id="aiOpen" target="_blank" rel="noopener">Konto im Browser öffnen</a></p>
+        <p><button class="ghost" id="qrShow" type="button">📱 Handy per QR-Code verbinden</button></p>
+        <div id="qrBox" hidden><img id="qrImg" width="220" height="220" alt="QR-Code zum Verbinden"><small id="qrInfo"></small></div>
         <small>Aufgaben &amp; Notizen aus „Mein Tag“ werden mit dem Konto synchronisiert – dein KI-Assistent kann sie lesen und neue anlegen. Solange du auf isgy-intern.de angemeldet bist, hält die Erweiterung außerdem die Sitzung für den KI-Assistenten aktuell (wichtig bei Office-365-Login).</small>
       </div>
       <div id="aiOff">
@@ -96,6 +101,8 @@
           <label><span>Konto-Passwort</span><input type="password" id="aiPw" autocomplete="current-password"></label>
         </div>
         <p><button id="aiLogin" type="button">Verbinden</button><span id="aiErr"></span></p>
+        <p><button class="ghost" id="qrScan" type="button">📷 QR-Code vom Computer scannen</button><span id="qrErr"></span></p>
+        <div id="qrCam" hidden><video id="qrVideo" playsinline muted></video><br><button class="ghost" id="qrStop" type="button">Abbrechen</button></div>
         <small>Noch kein Konto? <a id="aiReg" target="_blank" rel="noopener">Hier kostenlos erstellen</a>. <a id="aiForgot" target="_blank" rel="noopener">Passwort vergessen?</a> Das Konto-Passwort ist nicht dein isgy-intern-Passwort.</small>
       </div>
       <h3 id="aiCodeH">KI-Verbindungscode (MCP)</h3>
@@ -160,6 +167,8 @@
   </main>
   <footer><div><button id="save" type="button">Speichern</button><button class="ghost" id="reset" type="button">Standard wiederherstellen</button><span id="status"></span><small>Änderungen gelten nach dem Neuladen der Seite.</small></div></footer>
 
+  <script src="lib/qrcode.js"></script>
+  <script src="lib/jsqr.js"></script>
   <script src="src/defaults.js"></script>
   <script src="options.js"></script>
 </body>

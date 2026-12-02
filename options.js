@@ -163,5 +163,54 @@ $('aiCodeCopy').onclick = async () => {
   $('aiCodeCopy').textContent = 'Kopiert ✓';
   setTimeout(() => { $('aiCodeCopy').textContent = 'Kopieren'; }, 1500);
 };
+// QR pairing. The QR only carries a signed 2-minute code; the server address is always the built-in one.
+const QR_PREFIX = 'isgy-plus:';
+let qrTimer, camStream;
+function qrHide() { clearInterval(qrTimer); $('qrBox').hidden = true; $('qrImg').removeAttribute('src'); }
+$('qrShow').onclick = async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'ai-pair' }).catch((e) => ({ error: e.message }));
+  if (!res?.code) { $('qrBox').hidden = false; $('qrInfo').textContent = res?.error || 'Fehler.'; return; }
+  const qr = qrcode(0, 'L');
+  qr.addData(QR_PREFIX + res.code);
+  qr.make();
+  $('qrImg').src = qr.createDataURL(5, 4);
+  $('qrBox').hidden = false;
+  let left = res.expires || 120;
+  clearInterval(qrTimer);
+  const tick = () => { if (left-- <= 0) qrHide(); else $('qrInfo').textContent = `Öffne auf dem Handy die Einstellungen der Erweiterung → „QR-Code vom Computer scannen“. Gültig noch ${left + 1} s, nur einmal benutzbar. Nicht weitergeben.`; };
+  tick();
+  qrTimer = setInterval(tick, 1000);
+};
+function camStop() { camStream?.getTracks().forEach((t) => t.stop()); camStream = null; $('qrCam').hidden = true; }
+$('qrStop').onclick = camStop;
+$('qrScan').onclick = async () => {
+  $('qrErr').textContent = '';
+  if (!(await askConsent())) { $('qrErr').textContent = 'Ohne deine Zustimmung zur Datenübertragung kann das KI-Konto nicht verbunden werden.'; return; }
+  try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  catch { $('qrErr').textContent = 'Kein Kamerazugriff. Bitte die Kamera erlauben.'; return; }
+  const video = $('qrVideo');
+  video.srcObject = camStream;
+  $('qrCam').hidden = false;
+  await video.play();
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const scan = async () => {
+    if (!camStream) return;
+    if (video.videoWidth) {
+      cv.width = video.videoWidth; cv.height = video.videoHeight;
+      cx.drawImage(video, 0, 0);
+      const hit = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+      if (hit?.data.startsWith(QR_PREFIX)) {
+        camStop();
+        const res = await chrome.runtime.sendMessage({ type: 'ai-redeem', code: hit.data.slice(QR_PREFIX.length), server: ISGY_AI_SERVER }).catch((e) => ({ error: e.message }));
+        if (res?.error) $('qrErr').textContent = res.error;
+        loadAi();
+        return;
+      }
+    }
+    setTimeout(scan, 150);
+  };
+  scan();
+};
+window.addEventListener('pagehide', camStop);
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.aiAccount) loadAi(); });
 loadAi();

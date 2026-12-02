@@ -31,6 +31,7 @@ Browser-Erweiterung (Chrome / Edge / Brave / Firefox, Manifest V3) und MCP-Serve
   - `g` dann `d` / `s` / `v` / `t` / `k` / `w` / `n` / `m` / `f`: Dashboard, Stundenplan, Vertretungsplan, Tagebuch, Klassenkalender, Wochenplan, News, Nachrichten, Dokumente
   - `Alt+1` … `Alt+9`: angepinnte Seiten
   - `?`: Übersicht aller Tastenkürzel
+  - **QR-Code zum Verbinden**: In den Einstellungen am Computer „📱 Handy per QR-Code verbinden“, am Handy in den Einstellungen der Erweiterung „📷 QR-Code vom Computer scannen“. Der QR-Code gilt 2 Minuten und nur einmal.
   - In der Befehlspalette außerdem: „🔄 Mit KI-Konto synchronisieren“ und „🤖 KI-Verbindungscode kopieren“
 - **KI-Assistenten** (Claude, ChatGPT, Gemini): Dein KI-Assistent kann Stundenplan, Vertretungen, Hausaufgaben, Prüfungen und deine Aufgaben & Notizen lesen – siehe [KI-Assistenten & KI-Konto](#ki-assistenten--ki-konto).
 - **Einstellungen** (⚙ im Dashboard oder Rechtsklick auf das Erweiterungs-Icon → Optionen): Kürzel-Anzeige, ausgeblendete Fächer, Vorschau-Tage, Tastenkürzel (frei belegbar), Akzentfarbe und mehr
