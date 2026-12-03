@@ -164,7 +164,7 @@ const NOTE_FIELDS = (n) => ({
   updated: Number(n.updated) || 0, source: 'ext',
 });
 
-const PAIR_SECONDS = 120;
+const PAIR_SECONDS = 300; // phone: open the portal, the settings, allow the camera … 2 minutes were too short
 const USED_PAIR = new Set();
 
 export async function extApi(action, body, authHeader) {
@@ -179,12 +179,12 @@ export async function extApi(action, body, authHeader) {
       return json(e instanceof AccountError ? 401 : 500, { error: loginErrorText(e) });
     }
   }
-  // QR pairing: a signed 2-minute code from a connected extension is exchanged for an extension token on the phone.
+  // QR pairing: a signed 5-minute code from a connected extension is exchanged for an extension token on the phone.
   if (action === 'redeem') {
     const p = unseal('pair', body?.code);
     const acc = p && !USED_PAIR.has(body.code) ? await accountFor(p) : null;
     if (!acc) return json(401, { error: 'Der QR-Code ist abgelaufen oder wurde schon benutzt. Bitte einen neuen erzeugen.' });
-    USED_PAIR.add(body.code); // ponytail: per warm instance only; the 2-minute lifetime bounds replays across instances
+    USED_PAIR.add(body.code); // ponytail: per warm instance only; the 5-minute lifetime bounds replays across instances
     if (USED_PAIR.size > 200) USED_PAIR.delete(USED_PAIR.values().next().value);
     return json(200, { token: extToken(acc), email: acc.email });
   }
@@ -215,6 +215,16 @@ export async function extApi(action, body, authHeader) {
     try {
       const notes = Array.isArray(body?.notes) ? body.notes.slice(0, 1000).map(NOTE_FIELDS).filter((n) => Number.isSafeInteger(n.id) && n.id > 0) : null;
       out.notes = notes?.length ? await db.upsertNotes(acc.id, notes) : await db.notes(acc.id);
+      // Extension settings (since 1.6): {data, updated}; the newer copy wins, the stored one comes back.
+      const st = body?.settings;
+      if (st && typeof st === 'object') {
+        const data = st.data && typeof st.data === 'object' && !Array.isArray(st.data) && JSON.stringify(st.data).length <= 20000 ? st.data : null;
+        const updated = Number.isSafeInteger(st.updated) && st.updated > 0 ? st.updated : 0;
+        try { // a failure here (e.g. 0002_settings.sql not applied yet) must not stop the note sync
+          const row = await db.syncSettings(acc.id, data, updated);
+          out.settings = { data: row?.settings || null, updated: Number(row?.updated) || 0 };
+        } catch (e) { logUnknown('ext-settings', e); }
+      }
       await db.updateAccount(acc.id, { ext_seen: true });
     } catch (e) {
       logUnknown('ext-sync', e);

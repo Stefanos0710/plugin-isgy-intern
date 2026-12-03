@@ -363,6 +363,14 @@ await step('extension: login + two-way note sync + session refresh', async () =>
   const phone = await r.json();
   assert.equal(phone.email, 'max@example.org');
   assert.equal((await api('sync', {}, phone.token)).status, 200);
+  // settings: the newer copy wins; a fresh device (updated 1) gets the account's settings
+  r = await api('sync', { settings: { data: { hiddenSubjects: 'Ev, Eth', pins: [{ href: 'index.php?page=ext_news', label: 'News' }] }, updated: 5000 } }, extToken);
+  assert.equal((await r.json()).settings.data.hiddenSubjects, 'Ev, Eth');
+  r = await api('sync', { settings: { data: { hiddenSubjects: '' }, updated: 1 } }, phone.token);
+  const st = (await r.json()).settings;
+  assert.equal(st.updated, 5000);
+  assert.equal(st.data.pins[0].label, 'News');
+  assert.equal((await (await api('sync', { settings: { data: [], updated: 9000 } }, phone.token)).json()).settings.updated, 5000); // not an object → ignored
   assert.equal((await api('redeem', { code: pair })).status, 401); // single use
   const page = await (await web('/konto')).text();
   assert.match(page, /Verbunden · zuletzt synchronisiert/);

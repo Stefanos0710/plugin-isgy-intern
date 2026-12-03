@@ -15,9 +15,10 @@ async function aiLogin({ email, password, server }) {
   const { status, data } = await aiCall('login', { email, password }, null, server);
   if (status !== 200 || !data.token) return { error: data.error || `Anmeldung fehlgeschlagen (${status}).` };
   await chrome.storage.local.set({ aiAccount: { server, token: data.token, email: data.email }, aiLastSync: 0 });
+  await chrome.storage.local.remove(['settingsLast', 'settingsUpdated']); // the account's settings win on connect
   return { ok: true, email: data.email };
 }
-// QR pairing: a connected browser asks for a 2-minute code (shown as QR); the phone swaps it for its own token.
+// QR pairing: a connected browser asks for a 5-minute code (shown as QR); the phone swaps it for its own token.
 async function aiPair() {
   const { aiAccount: a } = await chrome.storage.local.get('aiAccount');
   if (!a?.token) return { error: 'Nicht verbunden.' };
@@ -29,12 +30,14 @@ async function aiRedeem({ code, server }) {
   const { status, data } = await aiCall('redeem', { code }, null, server).catch((e) => ({ status: 0, data: { error: e.message } }));
   if (status !== 200 || !data.token) return { error: data.error || `Verbinden fehlgeschlagen (${status}).` };
   await chrome.storage.local.set({ aiAccount: { server, token: data.token, email: data.email }, aiLastSync: 0 });
+  await chrome.storage.local.remove(['settingsLast', 'settingsUpdated']); // the account's settings win on connect
   return { ok: true, email: data.email };
 }
 // Firefox: the KI-Konto sends data only after the user agreed (optional data_collection_permissions, asked in the
 // settings). Other browsers have no such permission.
 const DC = chrome.runtime.getManifest().browser_specific_settings?.gecko?.data_collection_permissions?.optional || [];
-const dcGranted = async () => !DC.length || chrome.permissions.contains({ data_collection: DC }).catch(() => false);
+// A browser whose permissions API doesn't know data_collection has no such consent: then nothing blocks the sync.
+const dcGranted = async () => !DC.length || chrome.permissions.contains({ data_collection: DC }).catch(() => true);
 
 async function aiSync({ session, notes }, sender) {
   const { aiAccount: a } = await chrome.storage.local.get('aiAccount');
@@ -45,6 +48,13 @@ async function aiSync({ session, notes }, sender) {
   }
   const body = { notes };
   if (session) body.session = { ...session, c: await portalCookies(sender.url) };
+  // Settings (chrome.storage.sync: subjects, pins, shortcuts ...) follow the account; the newer copy wins.
+  // Changed since the last sync → stamped now; never synced on this device → 1, so the account's copy wins.
+  const settings = await chrome.storage.sync.get(null);
+  const { settingsLast, settingsUpdated = 0 } = await chrome.storage.local.get(['settingsLast', 'settingsUpdated']);
+  const json = stableJson(settings);
+  const updated = settingsLast === undefined ? 1 : json !== settingsLast ? Date.now() : settingsUpdated;
+  body.settings = { data: settings, updated };
   const { status, data } = await aiCall('sync', body, a.token, a.server).catch((e) => ({ status: 0, data: { error: e.message } }));
   if (status === 401) {
     await chrome.storage.local.set({ aiAccount: { ...a, token: '', error: data.error || 'Abgemeldet.' } });
@@ -52,8 +62,17 @@ async function aiSync({ session, notes }, sender) {
   }
   if (status !== 200) return { error: data.error || `Server nicht erreichbar (${status}).` };
   await chrome.storage.local.set({ aiAccount: { ...a, error: '', lastSync: Date.now(), credKind: data.credKind, session: data.session || a.session } });
+  const st = data.settings;
+  if (st?.data && st.updated > updated) {
+    // ponytail: a setting changed during the request is overwritten by the account's newer copy
+    const keep = new Set(Object.keys(st.data));
+    await chrome.storage.sync.remove(Object.keys(settings).filter((k) => !keep.has(k))); // missing → default
+    await chrome.storage.sync.set(st.data);
+    await chrome.storage.local.set({ settingsLast: stableJson(await chrome.storage.sync.get(null)), settingsUpdated: st.updated });
+  } else if (st) await chrome.storage.local.set({ settingsLast: json, settingsUpdated: updated });
   return data;
 }
+const stableJson = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
 // Update notice: GitHub's latest release vs. the installed version. Only the version number is compared; no user data is sent.
 const REPO = 'Stefanos0710/plugin-isgy-intern';
@@ -86,6 +105,12 @@ chrome.runtime.onInstalled.addListener(safeCheck);
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg === 'update-check') { checkUpdate().catch(() => {}).then(() => reply(true)); return true; }
   if (msg === 'open-options') chrome.runtime.openOptionsPage();
+  // QR scanner on the portal page: jsQR is a plain script, so it goes into the content-script world of that frame.
+  if (msg === 'load-jsqr') {
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId] }, files: ['lib/jsqr.js'] })
+      .then(() => reply(true), (e) => reply({ error: e.message }));
+    return true;
+  }
   if (msg?.type === 'ai-login') { aiLogin(msg).then(reply, (e) => reply({ error: e.message })); return true; }
   if (msg?.type === 'ai-pair') { aiPair().then(reply, (e) => reply({ error: e.message })); return true; }
   if (msg?.type === 'ai-redeem') { aiRedeem(msg).then(reply, (e) => reply({ error: e.message })); return true; }

@@ -101,7 +101,14 @@ load();
 // ---------- KI-Konto ----------
 // Firefox asks for consent before the KI-Konto may send data (optional data_collection_permissions in the manifest).
 const DC = chrome.runtime.getManifest().browser_specific_settings?.gecko?.data_collection_permissions?.optional || [];
-const askConsent = () => !DC.length || chrome.permissions.request({ data_collection: DC }).catch(() => false);
+// request() fails in some places (e.g. the settings dialog on Firefox for Android): then the answer from contains() counts,
+// and a browser whose API doesn't know data_collection at all has no such consent.
+const askConsent = async () => {
+  if (!DC.length) return true;
+  try { if (await chrome.permissions.request({ data_collection: DC })) return true; } catch {}
+  return chrome.permissions.contains({ data_collection: DC }).catch(() => true);
+};
+const NO_CONSENT = 'Ohne deine Zustimmung zur Datenübertragung kann das KI-Konto nicht verbunden werden. Kam keine Abfrage? Dann öffne die Einstellungen über das Add-on-Menü des Browsers (Erweiterungen → ISGY Intern Plus → Einstellungen) und verbinde dort.';
 $('aiGrant').onclick = async () => { if (await askConsent()) { const { aiAccount: a } = await chrome.storage.local.get('aiAccount'); await chrome.storage.local.set({ aiAccount: { ...a, error: '' } }); } loadAi(); };
 async function loadAi() {
   const { aiAccount: a } = await chrome.storage.local.get('aiAccount');
@@ -126,11 +133,11 @@ async function loadAi() {
 }
 $('aiLogin').onclick = async () => {
   // First thing in the click handler: Firefox only shows the consent prompt during a user action.
-  if (!(await askConsent())) { $('aiErr').textContent = 'Ohne deine Zustimmung zur Datenübertragung kann das KI-Konto nicht verbunden werden.'; return; }
+  if (!(await askConsent())) { $('aiErr').textContent = NO_CONSENT; return; }
   const btn = $('aiLogin');
   btn.disabled = true;
   $('aiErr').textContent = '';
-  const res = await chrome.runtime.sendMessage({ type: 'ai-login', email: $('aiMail').value, password: $('aiPw').value, server: ISGY_AI_SERVER })
+  const res = await chrome.runtime.sendMessage({ type: 'ai-login', email: $('aiMail').value.trim(), password: $('aiPw').value, server: ISGY_AI_SERVER })
     .catch((e) => ({ error: e.message }));
   btn.disabled = false;
   $('aiPw').value = '';
@@ -173,11 +180,11 @@ $('qrShow').onclick = async () => {
   const qr = qrcode(0, 'L');
   qr.addData(QR_PREFIX + res.code);
   qr.make();
-  $('qrImg').src = qr.createDataURL(5, 4);
+  $('qrImg').src = qr.createDataURL(8, 4); // big, crisp modules: phones scan it from a screen more reliably
   $('qrBox').hidden = false;
-  let left = res.expires || 120;
+  let left = res.expires || 300;
   clearInterval(qrTimer);
-  const tick = () => { if (left-- <= 0) qrHide(); else $('qrInfo').textContent = `Öffne auf dem Handy die Einstellungen der Erweiterung → „QR-Code vom Computer scannen“. Gültig noch ${left + 1} s, nur einmal benutzbar. Nicht weitergeben.`; };
+  const tick = () => { if (left-- <= 0) qrHide(); else $('qrInfo').textContent = `Öffne am Handy isgy-intern.de → ⚙ Einstellungen → „QR-Code vom Computer scannen“. Gültig noch ${Math.floor((left + 1) / 60)}:${String((left + 1) % 60).padStart(2, '0')} Min., nur einmal benutzbar. Nicht weitergeben.`; };
   tick();
   qrTimer = setInterval(tick, 1000);
 };
@@ -185,9 +192,11 @@ function camStop() { camStream?.getTracks().forEach((t) => t.stop()); camStream 
 $('qrStop').onclick = camStop;
 $('qrScan').onclick = async () => {
   $('qrErr').textContent = '';
-  if (!(await askConsent())) { $('qrErr').textContent = 'Ohne deine Zustimmung zur Datenübertragung kann das KI-Konto nicht verbunden werden.'; return; }
+  if (!(await askConsent())) { $('qrErr').textContent = NO_CONSENT; return; }
+  // Inside the portal's settings dialog the page scans (it gets the camera prompt; extension pages don't on Android).
+  if (window !== top) { parent.postMessage({ ip: 'qr-scan' }, '*'); return; }
   try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-  catch { $('qrErr').textContent = 'Kein Kamerazugriff. Bitte die Kamera erlauben.'; return; }
+  catch { $('qrErr').textContent = 'Kein Kamerazugriff. Am Handy: isgy-intern.de öffnen, dort ⚙ Einstellungen → „QR-Code vom Computer scannen“.'; return; }
   const video = $('qrVideo');
   video.srcObject = camStream;
   $('qrCam').hidden = false;
@@ -202,7 +211,7 @@ $('qrScan').onclick = async () => {
       if (hit?.data.startsWith(QR_PREFIX)) {
         camStop();
         const res = await chrome.runtime.sendMessage({ type: 'ai-redeem', code: hit.data.slice(QR_PREFIX.length), server: ISGY_AI_SERVER }).catch((e) => ({ error: e.message }));
-        if (res?.error) $('qrErr').textContent = res.error;
+        if (res?.error) $('qrErr').textContent = res.error + ' Erzeuge am Computer einen neuen QR-Code.';
         loadAi();
         return;
       }

@@ -34,7 +34,7 @@ Beim Verbinden öffnet sich eine Anmeldeseite mit drei Wegen:
 
 In den Einstellungen der Erweiterung **ISGY Intern Plus** (ab 1.3) unter *KI-Konto* mit E-Mail und Konto-Passwort anmelden. Ab dann, bei jedem Besuch von isgy-intern.de (höchstens alle 2 Minuten und nach jeder Änderung):
 
-- **Aufgaben & Notizen** aus „Mein Tag“ werden in beide Richtungen synchronisiert (neuere Änderung gewinnt, Löschungen werden mitgenommen). Der KI-Assistent kann sie lesen, neue anlegen, abhaken und löschen.
+- **Aufgaben & Notizen** aus „Mein Tag“ werden in beide Richtungen synchronisiert (neuere Änderung gewinnt, Löschungen werden mitgenommen). Ebenso die Einstellungen der Erweiterung (Fächer, Pins, Tastenkürzel …), damit Handy und Computer gleich aussehen. Der KI-Assistent kann sie lesen, neue anlegen, abhaken und löschen.
 - Bei Konten ohne gespeichertes Portal-Passwort (Office 365) übergibt die Erweiterung die **aktuelle Browser-Sitzung** ans Konto – der KI-Assistent hat also immer eine gültige Sitzung, solange du isgy-intern.de ab und zu im Browser öffnest.
 
 ## Tools
@@ -65,7 +65,7 @@ Dazu gibt es fertige **Prompts** (in Claude über das „+“-Menü): *Mein Schu
 ## Datenschutz & Sicherheit
 
 - **Ohne Konto** gibt es keine Speicherung: Die Zugangsdaten stecken nur verschlüsselt (AES-256-GCM) im Zugriffstoken, das der KI-Assistent bekommt.
-- **Mit Konto** liegen in Supabase (Frankfurt): E-Mail, scrypt-Hash des Konto-Passworts, der isgy-intern-Zugang – vom Server mit `MCP_SECRET` AES-256-GCM-verschlüsselt, also auch in der Datenbank nicht lesbar – und die Aufgaben & Notizen.
+- **Mit Konto** liegen in Supabase (Frankfurt): E-Mail, scrypt-Hash des Konto-Passworts, der isgy-intern-Zugang – vom Server mit `MCP_SECRET` AES-256-GCM-verschlüsselt, also auch in der Datenbank nicht lesbar – sowie die Aufgaben & Notizen und die Einstellungen der Erweiterung.
 - Die Tabellen liegen im Schema `private`, das die Supabase-API nicht ausliefert. Der Server erreicht sie nur über Funktionen, die zusätzlich `SUPABASE_API_SECRET` prüfen; der öffentliche Supabase-Schlüssel allein reicht für nichts.
 - Von isgy-intern.de wird nur gelesen. Schreiben kann der KI-Assistent nur die eigenen Notizen.
 - Auf der Kontoseite: Zugang entfernen, „Überall abmelden“ (macht alle Tokens von KI-Assistenten und Erweiterung ungültig) und Konto samt Notizen löschen.
@@ -87,7 +87,7 @@ Ordner `mcp/` als eigenes Vercel-Projekt (Root Directory `mcp`, Framework „Oth
 | Variable | |
 | --- | --- |
 | `MCP_SECRET` | **Pflicht**, zufällig, ≥ 32 Zeichen (`node -e "console.log(crypto.randomBytes(48).toString('base64url'))"`) |
-| `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_API_SECRET` | für Konten: Projekt-URL, publishable/anon key und ein zufälliges Geheimnis. Datenbank einmalig mit [supabase/0001_accounts_notes.sql](supabase/0001_accounts_notes.sql) einrichten und den SHA-256 des Geheimnisses eintragen (`insert into private.config values ('api_secret_sha256', '<hex>')`). Ohne diese Variablen läuft der Server ohne Konten. |
+| `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_API_SECRET` | für Konten: Projekt-URL, publishable/anon key und ein zufälliges Geheimnis. Datenbank einmalig mit [supabase/0001_accounts_notes.sql](supabase/0001_accounts_notes.sql) einrichten (danach [supabase/0002_settings.sql](supabase/0002_settings.sql)) und den SHA-256 des Geheimnisses eintragen (`insert into private.config values ('api_secret_sha256', '<hex>')`). Ohne diese Variablen läuft der Server ohne Konten. |
 | `RESEND_API_KEY`, `MAIL_FROM` | optional, für „Passwort vergessen?“: API-Key von [Resend](https://resend.com) und der Absender auf einer dort verifizierten Domain (z. B. `ISGY Intern Plus <konto@example.org>`). Ohne sie gibt es kein Zurücksetzen per E-Mail (Passwort ändern auf der Kontoseite geht trotzdem), und Datenschutzerklärung und Anmeldeseite erwähnen es nicht. |
 | `ISGY_KUERZEL_PDF` | optional: Pfad der Kürzel-PDF, falls die automatische Suche sie nicht findet |
 | `ISGY_BASE_URL`, `PUBLIC_URL` | optional, nur für Tests / eigene Domain |

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "ISGY Intern Plus",
-  "version": "1.5.5",
+  "version": "1.6.1",
   "description": "Aufgeräumtes Dashboard, Kürzel → Namen, letzte Tagebucheinträge, Pins, Notizen und Tastaturbefehle für isgy-intern.de",
-  "permissions": ["storage", "cookies"],
+  "permissions": ["storage", "cookies", "scripting"],
   "host_permissions": ["https://www.isgy-intern.de/*", "https://isgy-intern.de/*"],
   "background": { "service_worker": "src/background.js" },
   "content_scripts": [
@@ -16,7 +16,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "options.html", "options.js", "src/defaults.js", "icons/*", "fonts/*"],
+      "resources": ["lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "lib/jsqr.js", "options.html", "options.js", "src/defaults.js", "icons/*", "fonts/*"],
       "matches": ["https://www.isgy-intern.de/*", "https://isgy-intern.de/*"]
     }
   ],

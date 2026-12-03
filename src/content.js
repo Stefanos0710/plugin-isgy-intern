@@ -15,6 +15,7 @@
     for (const [k, { newValue }] of Object.entries(ch)) S[k] = newValue ?? ISGY_DEFAULTS[k];
     S.pins = cleanPins(S.pins);
     if (ch.pins) renderPins();
+    queueSync(true); // settings follow the KI-Konto (see aiSync in background.js)
   });
   document.documentElement.style.setProperty('--ip-accent', S.accent);
   // Geist ships with the extension (fonts/, OFL); injected here so the URL is right in Chromium and Firefox.
@@ -745,6 +746,62 @@
     aiCode().then((code) => reply({ code }), (e) => reply({ error: e.message }));
     return true;
   });
+  // QR pairing scanner (phone side). It runs here on the portal page, not on the options page: Firefox for Android
+  // never shows the camera prompt for extension pages (tab or iframe) and just refuses. Here it asks for isgy-intern.de.
+  async function scanQr() {
+    if (window !== top) return;
+    document.querySelector('.ip-settings')?.closest('dialog')?.close();
+    const video = h('video', { class: 'ip-qr-video', playsinline: true, muted: true, autoplay: true });
+    video.muted = true; video.playsInline = true; // the attributes alone don't set the properties autoplay checks
+    const msg = h('p', {}, 'Halte die Kamera auf den QR-Code in den Einstellungen am Computer.');
+    let stream;
+    const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
+    const dlg = showModal('QR-Code scannen', h('div', { class: 'ip-qr' }, video, msg));
+    dlg.addEventListener('close', stop);
+    try {
+      // jsQR is a UMD script, not a module: the background injects it into this content-script world.
+      if (!window.jsQR) await chrome.runtime.sendMessage('load-jsqr').catch(() => {});
+      if (!window.jsQR) await import(chrome.runtime.getURL('lib/jsqr.js'));
+      if (!window.jsQR) throw new Error('QR-Erkennung konnte nicht geladen werden.');
+      // Without a size hint Firefox gives 640×480, too coarse for a QR code on a laptop screen.
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } })
+        .catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
+    } catch (e) {
+      msg.textContent = e.name === 'NotAllowedError'
+        ? 'Kein Kamerazugriff. Erlaube die Kamera für isgy-intern.de (Schloss-Symbol neben der Adresse) und versuche es erneut.'
+        : 'Kamera konnte nicht gestartet werden: ' + e.message;
+      return;
+    }
+    video.srcObject = stream;
+    // If the browser blocks playback the picture freezes on the first frame: then a tap starts it.
+    await video.play().catch(() => { msg.textContent = 'Tippe auf das Bild, um die Kamera zu starten.'; video.addEventListener('click', () => video.play().then(() => { msg.textContent = 'Halte die Kamera auf den QR-Code in den Einstellungen am Computer.'; }), { once: true }); });
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    const PREFIX = 'isgy-plus:';
+    const tick = async () => {
+      if (!stream) return;
+      if (video.videoWidth) {
+        const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight)); // big frames make jsQR slow on phones
+        cv.width = Math.round(video.videoWidth * k); cv.height = Math.round(video.videoHeight * k);
+        cx.drawImage(video, 0, 0, cv.width, cv.height);
+        const hit = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+        if (hit?.data.startsWith(PREFIX)) {
+          stop();
+          msg.textContent = 'Verbinde …';
+          const res = await chrome.runtime.sendMessage({ type: 'ai-redeem', code: hit.data.slice(PREFIX.length), server: ISGY_AI_SERVER }).catch((e) => ({ error: e.message }));
+          if (res?.error) { msg.textContent = res.error + ' Erzeuge am Computer einen neuen QR-Code und scanne ihn noch einmal.'; return; }
+          msg.textContent = `Verbunden als ${res.email}.`;
+          aiSync(true).catch(() => {});
+          return;
+        }
+      }
+      setTimeout(tick, 150);
+    };
+    tick();
+  }
+  // The options page in the settings dialog hands the scan over to this page.
+  // Compared as text: Firefox's URL parser gives moz-extension:// URLs the origin "null", so new URL().origin never matched.
+  const EXT_ORIGIN = chrome.runtime.getURL('').replace(/\/$/, '');
+  window.addEventListener('message', (e) => { if (e.origin === EXT_ORIGIN && e.data?.ip === 'qr-scan') scanQr(); });
   async function copyAiCode() {
     try {
       const code = await aiCode();
@@ -778,6 +835,7 @@
       { label: 'Tastenkürzel anzeigen', kbd: '?', run: showHelp },
       { label: 'KI-Verbindungscode kopieren', keys: 'ki-code kicode mcp ai claude chatgpt gemini', run: copyAiCode },
       { label: 'KI-Konto: anmelden / verwalten', keys: 'login anmelden konto account mcp', run: openOptions },
+      { label: '📷 QR-Code vom Computer scannen (KI-Konto)', keys: 'qr kamera handy verbinden', run: scanQr },
       { label: 'Mit KI-Konto synchronisieren', keys: 'mcp sync', run: async () => {
         if (!(await local.get('aiAccount')).aiAccount?.token) return openOptions();
         try { await aiSync(true); const { aiAccount: a } = await local.get('aiAccount'); alert(a.error ? 'KI-Konto: ' + a.error : 'Mit dem KI-Konto synchronisiert.'); } catch (e) { alert(e.message); }

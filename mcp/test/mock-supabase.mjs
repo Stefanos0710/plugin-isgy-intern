@@ -1,4 +1,4 @@
-// Fake Supabase PostgREST for tests: implements the RPC functions of supabase/0001_accounts_notes.sql in memory.
+// Fake Supabase PostgREST for tests: implements the RPC functions of supabase/0001_accounts_notes.sql and 0002_settings.sql in memory.
 import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -41,6 +41,13 @@ const fns = {
   },
   api_account_delete({ p_id }) { state.accounts.delete(p_id); state.notes.delete(p_id); },
   api_notes_list({ p_id }) { return visible(p_id); },
+  api_settings_sync({ p_id, p_settings, p_updated }) {
+    const a = state.accounts.get(p_id);
+    if (!a) return [];
+    if (p_settings != null && (typeof p_settings !== 'object' || Array.isArray(p_settings) || JSON.stringify(p_settings).length > 20000)) throw Object.assign(new Error('bad_settings'), { status: 400 });
+    if (p_settings != null && p_updated > (a.settings_updated || 0)) { a.settings = p_settings; a.settings_updated = p_updated; }
+    return [{ settings: a.settings ?? null, updated: a.settings_updated || 0 }];
+  },
   api_notes_upsert({ p_id, p_notes }) {
     if (!state.accounts.has(p_id)) throw Object.assign(new Error('fk'), { status: 409 });
     const m = state.notes.get(p_id) || new Map();

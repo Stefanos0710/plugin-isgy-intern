@@ -20,7 +20,7 @@ Browser-Erweiterung (Chrome / Edge / Brave / Firefox, Manifest V3) und MCP-Serve
   - **Vertretungen deiner Klasse** direkt an der jeweiligen Stunde (Vertreter, Raum, Fach, Info)
   - **letzter Tagebucheintrag** pro Fach (Thema + Hausaufgabe) per Klick auf die Stunde; ein **HA**-Badge zeigt, ob zuletzt Hausaufgaben eingetragen wurden
   - **Termine aus dem Klassenkalender** (Schulaufgaben, Kurzarbeiten …) der nächsten Tage
-  - **Aufgaben & Notizen**: To-dos mit Häkchen (optional mit Datum, sie erscheinen dann beim passenden Tag) und freie Notizen. Mit einem [KI-Konto](#ki-assistenten--ki-konto) werden sie mit deinem KI-Assistenten und anderen Geräten synchronisiert
+  - **Aufgaben & Notizen**: To-dos mit Häkchen (optional mit Datum, sie erscheinen dann beim passenden Tag) und freie Notizen. Mit einem [KI-Konto](#ki-assistenten--ki-konto) werden sie mit deinem KI-Assistenten und anderen Geräten synchronisiert – genauso wie Einstellungen und Pins
   - Doppelstunden werden zusammengefasst; Fächer, die du nicht hast (z. B. Ev/Eth), kannst du ausblenden
   - Mit „Original-Dashboard anzeigen“ kommt das alte Dashboard jederzeit zurück
 - **Kürzel → Namen**: Lehrerkürzel werden im Stundenplan und im Dashboard durch Namen ersetzt, z. B. „Max Mustermann (Mm)“
@@ -31,7 +31,7 @@ Browser-Erweiterung (Chrome / Edge / Brave / Firefox, Manifest V3) und MCP-Serve
   - `g` dann `d` / `s` / `v` / `t` / `k` / `w` / `n` / `m` / `f`: Dashboard, Stundenplan, Vertretungsplan, Tagebuch, Klassenkalender, Wochenplan, News, Nachrichten, Dokumente
   - `Alt+1` … `Alt+9`: angepinnte Seiten
   - `?`: Übersicht aller Tastenkürzel
-  - **QR-Code zum Verbinden**: In den Einstellungen am Computer „📱 Handy per QR-Code verbinden“, am Handy in den Einstellungen der Erweiterung „📷 QR-Code vom Computer scannen“. Der QR-Code gilt 2 Minuten und nur einmal.
+  - **QR-Code zum Verbinden**: In den Einstellungen am Computer „📱 Handy per QR-Code verbinden“, am Handy auf isgy-intern.de über ⚙ Einstellungen „📷 QR-Code vom Computer scannen“ (die Kamera fragt dann isgy-intern.de). Der QR-Code gilt 5 Minuten und nur einmal.
   - In der Befehlspalette außerdem: „🔄 Mit KI-Konto synchronisieren“ und „🤖 KI-Verbindungscode kopieren“
 - **KI-Assistenten** (Claude, ChatGPT, Gemini): Dein KI-Assistent kann Stundenplan, Vertretungen, Hausaufgaben, Prüfungen und deine Aufgaben & Notizen lesen – siehe [KI-Assistenten & KI-Konto](#ki-assistenten--ki-konto).
 - **Einstellungen** (⚙ im Dashboard oder Rechtsklick auf das Erweiterungs-Icon → Optionen): Kürzel-Anzeige, ausgeblendete Fächer, Vorschau-Tage, Tastenkürzel (frei belegbar), Akzentfarbe und mehr
@@ -144,11 +144,11 @@ Passwort vergessen? Auf der Anmeldeseite unter **„Passwort vergessen?“** bek
 
 - Die Kürzel- und E-Mail-Liste der Schule ist **nicht** in diesem Repository und darf hier auch nie landen (`*.pdf` steht in `.gitignore`).
 - Die Erweiterung lädt die PDF **einmal** mit deiner eigenen Anmeldung direkt von isgy-intern.de, liest sie im Speicher aus und speichert **nur die Zuordnung Kürzel → Name** lokal in deinem Browser (`chrome.storage.local`). Die PDF selbst und die E-Mail-Adressen werden nicht gespeichert.
-- Aufgaben & Notizen liegen in `chrome.storage.local` und bleiben ohne KI-Konto nur in deinem Browser. Pins und Einstellungen werden über `chrome.storage.sync` mit deinem Browser-Profil synchronisiert.
+- Aufgaben & Notizen liegen in `chrome.storage.local` und bleiben ohne KI-Konto nur in deinem Browser. Pins und Einstellungen werden über `chrome.storage.sync` mit deinem Browser-Profil synchronisiert – und mit einem KI-Konto auch mit dem Konto, damit Handy und Computer gleich aussehen.
 - **Ohne KI-Konto** sendet die Erweiterung nichts an fremde Server (außer der Update-Prüfung, die nur die neueste Versionsnummer von GitHub abfragt und abschaltbar ist). Sie liest nur Daten von isgy-intern.de (Stundenplan, Vertretungsplan, Tagebuch, Klassenkalender) und schreibt dort nichts. Der KI-Verbindungscode wird nur in deine Zwischenablage kopiert.
-- **Nur wenn du dich in den Einstellungen mit einem KI-Konto anmeldest**, schickt die Erweiterung deine Aufgaben & Notizen und (bei Office-365-Login) die isgy-intern-Sitzung an den MCP-Server. Abmelden unter „KI-Konto“ beendet das sofort.
+- **Nur wenn du dich in den Einstellungen mit einem KI-Konto anmeldest**, schickt die Erweiterung deine Aufgaben & Notizen, ihre Einstellungen (Fächer, Pins usw.) und (bei Office-365-Login) die isgy-intern-Sitzung an den MCP-Server. Abmelden unter „KI-Konto“ beendet das sofort.
 - Die vollständige [Datenschutzerklärung](https://isgy-intern-plus.vercel.app/datenschutz) und das [Impressum](https://isgy-intern-plus.vercel.app/impressum) stehen auf der Website.
-- Im Konto (Supabase, Frankfurt) liegen: E-Mail, der Hash deines Konto-Passworts, dein isgy-intern-Zugang **verschlüsselt** (AES-256, nur der Server kann ihn entschlüsseln) und deine Aufgaben & Notizen. Details: [mcp/README.md](mcp/README.md#datenschutz--sicherheit).
+- Im Konto (Supabase, Frankfurt) liegen: E-Mail, der Hash deines Konto-Passworts, dein isgy-intern-Zugang **verschlüsselt** (AES-256, nur der Server kann ihn entschlüsseln) deine Aufgaben & Notizen und die Einstellungen der Erweiterung. Details: [mcp/README.md](mcp/README.md#datenschutz--sicherheit).
 - Die Berechtigung „Cookies“ braucht die Erweiterung nur für Verbindungscode und KI-Konto (die Sitzungs-Cookies von isgy-intern.de).
 
 ## Aufbau

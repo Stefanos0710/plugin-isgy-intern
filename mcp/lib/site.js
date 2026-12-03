@@ -34,7 +34,7 @@ export const verification = () => ({
   bing: process.env.BING_SITE_VERIFICATION || '',
   googleFile: process.env.GOOGLE_VERIFICATION_FILE || '', // e.g. google1234abcd5678ef90.html
 });
-export const LEGAL_UPDATED = '1. Dezember 2026';
+export const LEGAL_UPDATED = '3. Dezember 2026';
 
 export const NAME = 'ISGY Intern Plus';
 // Start page (/): the project as a whole, mainly the browser extension.

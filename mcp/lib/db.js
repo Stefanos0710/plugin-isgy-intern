@@ -41,4 +41,6 @@ export const db = {
   deleteAccount: (id) => rpc('api_account_delete', { p_id: id }),
   notes: (id) => rpc('api_notes_list', { p_id: id }),
   upsertNotes: (id, notes) => rpc('api_notes_upsert', { p_id: id, p_notes: notes }),
+  // supabase/0002_settings.sql: stores the settings if newer, returns the stored {settings, updated}.
+  syncSettings: async (id, settings, updated) => one(await rpc('api_settings_sync', { p_id: id, p_settings: settings, p_updated: updated })),
 };

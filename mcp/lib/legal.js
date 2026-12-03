@@ -47,7 +47,7 @@ ${address(o)}
 <h2>2. Das Wichtigste in Kürze</h2>
 <ul>
 <li>Ohne Konto werden <strong>keine Daten dauerhaft gespeichert</strong>. Deine Zugangsdaten stecken nur verschlüsselt in den Zugriffs-Token, die dein KI-Assistent bekommt.</li>
-<li>Mit Konto speichere ich: E-Mail-Adresse, einen Hash deines Konto-Passworts, optional deinen <strong>verschlüsselten</strong> isgy-intern-Zugang sowie deine Aufgaben und Notizen.</li>
+<li>Mit Konto speichere ich: E-Mail-Adresse, einen Hash deines Konto-Passworts, optional deinen <strong>verschlüsselten</strong> isgy-intern-Zugang sowie deine Aufgaben und Notizen und die Einstellungen der Erweiterung.</li>
 <li>Im Schulportal wird <strong>nur gelesen</strong>, nie etwas geändert. Es gibt keine Werbung, kein Tracking, keine Analyse-Tools und keine Schriften oder Skripte von Dritten.</li>
 </ul>
 
@@ -61,7 +61,8 @@ ${address(o)}
 <li><b>E-Mail-Adresse</b> und <b>Konto-Passwort</b> – das Passwort wird nur als Hash (scrypt) gespeichert, nie im Klartext;</li>
 <li>den <b>isgy-intern-Zugang</b>, den du hinterlegst (Benutzername und Passwort <i>oder</i> die Browser-Sitzung, die die Erweiterung übergibt). Er wird mit AES-256-GCM verschlüsselt gespeichert; der Schlüssel liegt nicht in der Datenbank, sondern nur in der Konfiguration des Servers;</li>
 <li>technische Zeitstempel (Erstellung, letzte Zugangs-Aktualisierung, letzte Synchronisierung der Erweiterung);</li>
-<li>deine <b>Aufgaben und Notizen</b> (Text, Fälligkeitsdatum, erledigt-Status, Zeitstempel, ob von dir oder vom KI-Assistenten angelegt).</li>
+<li>deine <b>Aufgaben und Notizen</b> (Text, Fälligkeitsdatum, erledigt-Status, Zeitstempel, ob von dir oder vom KI-Assistenten angelegt);</li>
+<li>die <b>Einstellungen der Erweiterung</b> (z. B. ausgeblendete Fächer, Pins, Tastenkürzel, Farbe), damit sie auf allen deinen Geräten gleich sind.</li>
 </ul>
 <p><b>Zweck:</b> dein Konto bereitstellen, deinen KI-Assistenten mit deinen Schuldaten verbinden und Notizen synchronisieren. <b>Rechtsgrundlage:</b> Art. 6 Abs. 1 lit. b DSGVO (Nutzung des von dir gewünschten Dienstes). Es gibt keine E-Mail-Bestätigung und keine Werbe-E-Mails; ich schreibe dir nicht ungefragt.${mails ? ' Eine E-Mail bekommst du nur, wenn du selbst unter „Passwort vergessen?“ einen Link zum Zurücksetzen anforderst; sie enthält diesen Link (1 Stunde gültig) und wird über den Versanddienst Resend verschickt (siehe Abschnitt 9).' : ''}</p>
 <p><b>Speicherdauer:</b> bis du das Konto selbst löschst (Kontoseite → „Konto löschen“ – dabei werden Zugang und Notizen endgültig gelöscht). Einen gespeicherten Zugang kannst du jederzeit einzeln entfernen; „Überall abmelden“ macht alle Verbindungen ungültig.</p>
@@ -73,7 +74,7 @@ ${address(o)}
 <p>Wenn du einen KI-Assistenten mit diesem Server verbindest, ruft dieser auf deine Veranlassung Daten ab (z. B. Stundenplan, Hausaufgaben, deine Notizen). Die Antworten des Servers werden dabei an den jeweiligen Anbieter (Anthropic, OpenAI bzw. Google) übertragen und dort nach <b>dessen</b> Datenschutzbestimmungen verarbeitet. Darauf habe ich keinen Einfluss; bitte informiere dich bei deinem Anbieter und schalte die Verbindung nur an, wenn du das möchtest. Du kannst sie jederzeit im Assistenten trennen.</p>
 
 <h2>7. Browser-Erweiterung</h2>
-<p>Die Erweiterung arbeitet <b>lokal in deinem Browser</b>. Ohne KI-Konto sendet sie keine Daten an mich oder Dritte. <b>Nur wenn du dich in ihren Einstellungen mit deinem KI-Konto anmeldest</b>, überträgt sie deine Aufgaben und Notizen sowie (bei Konten ohne gespeichertes Portal-Passwort) deine aktuelle isgy-intern-Sitzung (Cookies und Sitzungswert) an diesen Server. Abmelden in den Einstellungen beendet die Übertragung sofort.</p>
+<p>Die Erweiterung arbeitet <b>lokal in deinem Browser</b>. Ohne KI-Konto sendet sie keine Daten an mich oder Dritte. <b>Nur wenn du dich in ihren Einstellungen mit deinem KI-Konto anmeldest</b>, überträgt sie deine Aufgaben und Notizen, ihre Einstellungen sowie (bei Konten ohne gespeichertes Portal-Passwort) deine aktuelle isgy-intern-Sitzung (Cookies und Sitzungswert) an diesen Server. Abmelden in den Einstellungen beendet die Übertragung sofort.</p>
 
 <h2>8. Cookies</h2>
 <p>Nur wenn du dich auf der Website in dein Konto einloggst, wird ein <b>technisch notwendiges Cookie</b> (<code>isgy_s</code>, 30 Tage, HttpOnly, SameSite) gesetzt, damit du angemeldet bleibst. Es enthält keine Tracking-Informationen. Rechtsgrundlage: § 25 Abs. 2 Nr. 2 TDDDG und Art. 6 Abs. 1 lit. b DSGVO. Einwilligungspflichtige Cookies setze ich nicht.</p>
