@@ -42,9 +42,9 @@ Browser-Erweiterung (Chrome / Edge / Brave / Firefox, Manifest V3) und MCP-Serve
 
 | Browser | So geht's |
 | --- | --- |
-| **Firefox** (Computer) | [Hier installieren](https://isgy-intern-plus.vercel.app/download/firefox.xpi) und „Zulassen“ klicken |
+| **Firefox** (Computer) | Auf [addons.mozilla.org](https://addons.mozilla.org/de/firefox/addon/isgy-intern-plus/) „Zu Firefox hinzufügen“. Updates kommen automatisch. |
 | **Chrome, Edge, Brave, Opera, Vivaldi, Arc** | [`isgy-intern-plus-chromium.zip`](https://github.com/Stefanos0710/plugin-isgy-intern/releases/latest/download/isgy-intern-plus-chromium.zip) laden und entpacken. Dann `chrome://extensions` öffnen (Edge: `edge://extensions`), **Entwicklermodus** einschalten, **„Entpackte Erweiterung laden“** und den entpackten Ordner wählen. |
-| **Android** (Firefox) | [`isgy-intern-plus-firefox.xpi`](https://github.com/Stefanos0710/plugin-isgy-intern/releases/latest/download/isgy-intern-plus-firefox.xpi) laden. In Firefox: Einstellungen › Über Firefox, fünfmal aufs Logo tippen, zurück, **„Erweiterung aus Datei installieren“** und die Datei wählen. |
+| **Android** (Firefox) | In Firefox für Android [addons.mozilla.org/…/isgy-intern-plus](https://addons.mozilla.org/de/firefox/addon/isgy-intern-plus/) öffnen und „Zu Firefox hinzufügen“. Updates kommen automatisch. |
 | **iPhone** | Geht nicht als Erweiterung (Apple erlaubt das nur über den App Store). Nutze die [KI-Variante](#ki-assistenten--ki-konto): Claude oder ChatGPT in der App fragen. |
 
 Alle Dateien liegen auch unter [Releases](https://github.com/Stefanos0710/plugin-isgy-intern/releases).
@@ -83,7 +83,7 @@ Danach liegt im Ordner `dist/` alles, was du brauchst:
 
 **Firefox (dauerhaft)**
 
-Firefox lädt nur von Mozilla signierte Erweiterungen dauerhaft. Das Signieren ist kostenlos, geht automatisch und die Erweiterung wird dabei **nicht veröffentlicht** (Kanal „unlisted“, nur für dich).
+Firefox lädt nur von Mozilla signierte Erweiterungen dauerhaft. `npm run sign:firefox` reicht die Version als Update der [veröffentlichten Erweiterung auf addons.mozilla.org](https://addons.mozilla.org/de/firefox/addon/isgy-intern-plus/) ein (Kanal „listed“, Prüfung durch Mozilla). Für einen eigenen Fork: in `sign-firefox.mjs` `--channel=unlisted` und in `build.mjs` eine eigene Add-on-ID eintragen.
 
 Einmalig:
 1. Kostenloses Konto auf [addons.mozilla.org](https://addons.mozilla.org) erstellen und einloggen
@@ -145,7 +145,7 @@ Passwort vergessen? Auf der Anmeldeseite unter **„Passwort vergessen?“** bek
 - Die Kürzel- und E-Mail-Liste der Schule ist **nicht** in diesem Repository und darf hier auch nie landen (`*.pdf` steht in `.gitignore`).
 - Die Erweiterung lädt die PDF **einmal** mit deiner eigenen Anmeldung direkt von isgy-intern.de, liest sie im Speicher aus und speichert **nur die Zuordnung Kürzel → Name** lokal in deinem Browser (`chrome.storage.local`). Die PDF selbst und die E-Mail-Adressen werden nicht gespeichert.
 - Aufgaben & Notizen liegen in `chrome.storage.local` und bleiben ohne KI-Konto nur in deinem Browser. Pins und Einstellungen werden über `chrome.storage.sync` mit deinem Browser-Profil synchronisiert – und mit einem KI-Konto auch mit dem Konto, damit Handy und Computer gleich aussehen.
-- **Ohne KI-Konto** sendet die Erweiterung nichts an fremde Server (außer der Update-Prüfung, die nur die neueste Versionsnummer von der Website des Projekts abfragt; der Hinweis ist abschaltbar, Firefox fragt für automatische Updates zusätzlich `updates.json` ab). Sie liest nur Daten von isgy-intern.de (Stundenplan, Vertretungsplan, Tagebuch, Klassenkalender) und schreibt dort nichts. Der KI-Verbindungscode wird nur in deine Zwischenablage kopiert.
+- **Ohne KI-Konto** sendet die Erweiterung nichts an fremde Server (außer der Update-Prüfung, die nur die neueste Versionsnummer von der Website des Projekts abfragt; der Hinweis ist abschaltbar, Firefox holt Updates selbst von addons.mozilla.org). Sie liest nur Daten von isgy-intern.de (Stundenplan, Vertretungsplan, Tagebuch, Klassenkalender) und schreibt dort nichts. Der KI-Verbindungscode wird nur in deine Zwischenablage kopiert.
 - **Nur wenn du dich in den Einstellungen mit einem KI-Konto anmeldest**, schickt die Erweiterung deine Aufgaben & Notizen, ihre Einstellungen (Fächer, Pins usw.) und (bei Office-365-Login) die isgy-intern-Sitzung an den MCP-Server. Abmelden unter „KI-Konto“ beendet das sofort.
 - Die vollständige [Datenschutzerklärung](https://isgy-intern-plus.vercel.app/datenschutz) und das [Impressum](https://isgy-intern-plus.vercel.app/impressum) stehen auf der Website.
 - Im Konto (Supabase, Frankfurt) liegen: E-Mail, der Hash deines Konto-Passworts, dein isgy-intern-Zugang **verschlüsselt** (AES-256, nur der Server kann ihn entschlüsseln) deine Aufgaben & Notizen und die Einstellungen der Erweiterung. Details: [mcp/README.md](mcp/README.md#datenschutz--sicherheit).

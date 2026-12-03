@@ -5,7 +5,7 @@ import { kontoGet, kontoPost, extApi } from '../lib/konto.js';
 import { mcpPage, errorPage } from '../lib/pages.js';
 import { homePage } from '../lib/home.js';
 import { impressumPage, datenschutzPage } from '../lib/legal.js';
-import { SITE, LEGACY_HOSTS, FIREFOX_FILE, getFirefox, latestRelease, updatesJson, verification, asset, robotsTxt, sitemapXml, manifestJson, llmsTxt } from '../lib/site.js';
+import { SITE, LEGACY_HOSTS, AMO_PAGE, getFirefox, latestRelease, updatesJson, verification, asset, robotsTxt, sitemapXml, manifestJson, llmsTxt } from '../lib/site.js';
 import { loadPdfjs } from '../lib/portal.js';
 
 const CORS = {
@@ -156,19 +156,11 @@ export default async function handler(req, res) {
       const f = asset(fileName);
       if (f) return send(res, 200, f.body, { 'Content-Type': f.type, 'Cache-Control': FILE_CACHE, 'X-Content-Type-Options': 'nosniff' });
     }
-    // The signed Firefox build from the newest GitHub release, served with the add-on type so Firefox offers to
-    // install it right away (GitHub sends it as a plain download). Unlisted files on AMO are not public.
-    // Both Firefox buttons depend on the browser: not Firefox → the Firefox download (Play Store on Android).
-    // The answer differs per User-Agent, so nothing here may be cached by the CDN.
+    // Both Firefox buttons: Firefox goes to the add-on's page on addons.mozilla.org (one-click install, automatic
+    // updates, also on Android); other browsers get Firefox first (Play Store on Android). Per User-Agent: never cached.
     const ua = String(req.headers['user-agent'] || '');
-    if ((path === '/download/firefox.xpi' || path === '/download/android') && m === 'GET' && !/Firefox\//.test(ua)) {
-      return send(res, 302, null, { Location: getFirefox(ua), 'Cache-Control': 'private, no-store' });
-    }
-    if (path === '/download/android' && m === 'GET') return send(res, 302, null, { Location: FIREFOX_FILE, 'Cache-Control': 'private, no-store' });
-    if (path === '/download/firefox.xpi' && m === 'GET') {
-      const r = await fetch(FIREFOX_FILE);
-      if (!r.ok) return send(res, 502, errorPage('Download nicht erreichbar', 'GitHub antwortet gerade nicht. Versuch es gleich noch einmal.'), PAGE_HEADERS);
-      return send(res, 200, Buffer.from(await r.arrayBuffer()), { 'Content-Type': 'application/x-xpinstall', 'Content-Disposition': 'inline; filename="isgy-intern-plus.xpi"', 'Cache-Control': 'private, no-store' });
+    if ((path === '/download/firefox.xpi' || path === '/download/android') && m === 'GET') {
+      return send(res, 302, null, { Location: /Firefox\//.test(ua) ? AMO_PAGE : getFirefox(ua), 'Cache-Control': 'private, no-store' });
     }
     if ((path === '/updates.json' || path === '/api/version') && (m === 'GET' || m === 'HEAD')) {
       const rel = await latestRelease().catch(() => null);

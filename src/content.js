@@ -926,7 +926,7 @@
     const bar = h('div', { id: 'ip-update' },
       h('span', {}, `ISGY Intern Plus ${update.version} ist verfügbar.`,
         chromium ? h('small', {}, ' ZIP entpacken, den alten Ordner damit ersetzen und unter chrome://extensions auf ↻ (Neu laden) tippen.') : null),
-      h('a', { href: update.url, target: '_blank', rel: 'noopener' }, chromium ? 'Herunterladen' : 'Jetzt installieren'),
+      h('a', { href: update.url, target: '_blank', rel: 'noopener' }, chromium ? 'Herunterladen' : 'Zum Update'),
       h('button', { title: 'Ausblenden', 'aria-label': 'Ausblenden', onclick: () => { bar.remove(); local.set({ updateDismissed: update.version }); } }, '×'));
     document.body.append(bar);
   });

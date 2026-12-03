@@ -6,37 +6,43 @@ export const SITE_HOST = new URL(SITE).host;
 // Older addresses that answer too (existing connections keep working); only the start page redirects to SITE.
 export const LEGACY_HOSTS = (process.env.LEGACY_HOSTS ?? 'isgy-intern-mcp.vercel.app').split(',').map((h) => h.trim()).filter(Boolean);
 export const REPO = 'https://github.com/Stefanos0710/plugin-isgy-intern';
-// Firefox on the computer: /download/firefox.xpi serves the signed .xpi of the newest release with the add-on type,
-// so Firefox offers to install it. (Unlisted files on addons.mozilla.org can only be downloaded by their author.)
+// Firefox button: /download/firefox.xpi sends Firefox to the add-on's AMO page and other browsers to get Firefox
+// (the path is kept for links already out there).
 export const FIREFOX_XPI = '/download/firefox.xpi';
-// Assets of the newest GitHub release (fixed names, so the links never change): Chrome & Co. and Firefox for Android.
+// Asset of the newest GitHub release (fixed name, so the link never changes): Chrome & Co.
 export const CHROME_ZIP = `${REPO}/releases/latest/download/isgy-intern-plus-chromium.zip`;
-export const FIREFOX_FILE = `${REPO}/releases/latest/download/isgy-intern-plus-firefox.xpi`;
 export const GECKO_ID = 'isgy-intern-plus@stefanos0710.github.io'; // same as in build.mjs
+// Firefox: the add-on is listed on addons.mozilla.org, which installs it in one click (also on Android) and updates it.
+export const AMO_PAGE = 'https://addons.mozilla.org/de/firefox/addon/isgy-intern-plus/';
 
-// Newest release for the extension's update check (/api/version) and Firefox's automatic updates (/updates.json,
-// the manifest's update_url). Asked here instead of the GitHub API from every browser: a school network shares one
-// IP, and GitHub allows 60 API calls per hour and IP. Cached per instance and by the CDN.
+// Newest versions for the extension's update notice (/api/version) and for Firefox installs that still carry an
+// update_url (1.6.2, /updates.json). Chrome & Co.: the GitHub release; Firefox: the public version on AMO. Asked here
+// instead of from every browser: a school network shares one IP, and GitHub allows 60 API calls per hour and IP.
 let latestCache = { at: 0, value: null };
+const getJson = async (url) => {
+  const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'isgy-intern-plus' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  return r.json();
+};
 export async function latestRelease() {
   if (latestCache.value && Date.now() - latestCache.at < 5 * 60e3) return latestCache.value;
-  const repo = new URL(REPO).pathname.slice(1);
-  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'isgy-intern-plus', ...(process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}) },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) { if (latestCache.value) return latestCache.value; throw new Error('GitHub ' + r.status); }
-  const rel = await r.json();
-  const version = String(rel.tag_name || '').replace(/^v/, '');
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Keine Versionsnummer im neuesten Release.');
-  // Firefox only installs files signed by Mozilla, which may come later than the release.
-  const xpi = `isgy-intern-plus-${version}-firefox.xpi`;
-  const firefox = (rel.assets || []).some((a) => a.name === xpi) ? `${REPO}/releases/download/v${version}/${xpi}` : null;
-  latestCache = { at: Date.now(), value: { version, firefox } };
-  return latestCache.value;
+  const ok = (v) => /^\d+\.\d+\.\d+$/.test(v);
+  const [gh, amo] = await Promise.allSettled([
+    getJson(`https://api.github.com/repos/${new URL(REPO).pathname.slice(1)}/releases/latest`),
+    getJson(`https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(GECKO_ID)}/`),
+  ]);
+  const version = String(gh.value?.tag_name || '').replace(/^v/, '');
+  const fx = amo.value?.current_version;
+  const value = {
+    version: ok(version) ? version : latestCache.value?.version || null,
+    firefox: fx && ok(fx.version) && fx.file?.url ? { version: fx.version, file: fx.file.url, page: AMO_PAGE } : latestCache.value?.firefox || null,
+  };
+  if (!value.version && !value.firefox) throw new Error('GitHub und AMO nicht erreichbar.');
+  latestCache = { at: Date.now(), value };
+  return value;
 }
-export const updatesJson = ({ version, firefox }) => ({ addons: { [GECKO_ID]: { updates: firefox ? [{ version, update_link: firefox }] : [] } } });
-// Android button: Firefox for Android gets the release file; other browsers are sent to get Firefox first.
+export const updatesJson = ({ firefox }) => ({ addons: { [GECKO_ID]: { updates: firefox ? [{ version: firefox.version, update_link: firefox.file }] : [] } } });
+// Android button: Firefox for Android goes to the AMO page; other browsers are sent to get Firefox first.
 export const ANDROID_DL = '/download/android';
 // Where to get Firefox when a download link is opened in another browser (the .xpi only installs in Firefox).
 export const getFirefox = (ua) => (/Android/i.test(ua) ? 'https://play.google.com/store/apps/details?id=org.mozilla.firefox' : 'https://www.mozilla.org/de/firefox/new/');
@@ -68,7 +74,7 @@ export const DESCRIPTION = 'Kostenlose Browser-Erweiterung für isgy-intern.de: 
 export const MCP_TITLE = 'ISGY Intern im KI-Chat – für Claude, ChatGPT & Gemini';
 export const MCP_DESCRIPTION = 'Frag Claude, ChatGPT oder Gemini nach Stundenplan, Vertretungen, Hausaufgaben & Prüfungen von isgy-intern.de. Kostenloser MCP-Server, in einer Minute verbunden.';
 export const OG_ALT = 'ISGY Intern Plus: Dein Schulportal im KI-Chat – für Claude, ChatGPT und Gemini';
-export const VERSION = '1.6.2'; // extension version shown on the site (manifest.json)
+export const VERSION = '1.6.3'; // extension version shown on the site (manifest.json)
 
 // ---------- static assets (assets/ is bundled with the function, see vercel.json includeFiles) ----------
 // kit/ holds the start page's design system (CSS, JS modules, self-hosted fonts), copied from the taste-skill kit.

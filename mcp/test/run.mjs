@@ -604,9 +604,9 @@ await step('login page shows the real logo of the connecting assistant', async (
   }
 });
 
-await step('Firefox update manifest only offers signed files', async () => {
+await step('Firefox update manifest offers the AMO version', async () => {
   const { updatesJson, GECKO_ID } = await import('../lib/site.js');
-  assert.deepEqual(updatesJson({ version: '1.6.2', firefox: 'https://x/a.xpi' }).addons[GECKO_ID].updates, [{ version: '1.6.2', update_link: 'https://x/a.xpi' }]);
+  assert.deepEqual(updatesJson({ version: '1.6.3', firefox: { version: '1.6.3', file: 'https://x/a.xpi' } }).addons[GECKO_ID].updates, [{ version: '1.6.3', update_link: 'https://x/a.xpi' }]);
   assert.deepEqual(updatesJson({ version: '1.6.3', firefox: null }).addons[GECKO_ID].updates, []);
 });
 
@@ -618,7 +618,8 @@ await step('download buttons send other browsers to Firefox', async () => {
   assert.match(await go('/download/firefox.xpi', chrome), /mozilla\.org\/de\/firefox/);
   assert.match(await go('/download/firefox.xpi', chromeAndroid), /play\.google\.com.*org\.mozilla\.firefox/);
   assert.match(await go('/download/android', chromeAndroid), /play\.google\.com/);
-  assert.match(await go('/download/android', fxAndroid), /releases\/latest\/download\/isgy-intern-plus-firefox\.xpi$/);
+  assert.match(await go('/download/android', fxAndroid), /addons\.mozilla\.org\/de\/firefox\/addon\/isgy-intern-plus\/$/);
+  assert.match(await go('/download/firefox.xpi', 'Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0'), /addons\.mozilla\.org/);
   assert.match(await (await fetch(BASE + '/')).text(), /href="\/download\/android"/);
 });
 

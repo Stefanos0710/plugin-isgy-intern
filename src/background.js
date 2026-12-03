@@ -76,7 +76,7 @@ const stableJson = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[
 
 // Update notice: the newest release (asked from the project's website, which caches GitHub: at school many browsers share
 // one IP, and GitHub's API allows only 60 calls per hour and IP) vs. the installed version. No user data is sent.
-// Firefox installs updates by itself through update_url (build.mjs); the notice also covers versions before 1.6.2.
+// Firefox gets updates from addons.mozilla.org by itself; the notice is for slow checks and for Chrome & Co.
 const SITE = 'https://isgy-intern-plus.vercel.app';
 const isNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 async function checkUpdate() {
@@ -89,17 +89,13 @@ async function checkUpdate() {
   const r = await fetch(SITE + '/api/version');
   if (!r.ok) return;
   const rel = await r.json();
-  const version = String(rel.version || '');
-  if (!/^\d+\.\d+\.\d+$/.test(version)) return;
-  await chrome.storage.local.set({ updateCheckedAt: Date.now() });
   const firefox = chrome.runtime.getURL('').startsWith('moz-');
-  const android = firefox && /Android/i.test(navigator.userAgent);
-  // Firefox only installs files signed by Mozilla, which may come later than the release: announce it once that file exists.
-  const newer = (!firefox || !!rel.firefox) && isNewer(version, chrome.runtime.getManifest().version);
-  // Firefox: the website serves the signed file so that Firefox installs it on a click. Chrome & Co. can't update a
-  // loaded folder by themselves: new zip, unpack over the old folder, reload.
-  const url = android ? SITE + '/download/android' : firefox ? SITE + '/download/firefox.xpi'
-    : 'https://github.com/Stefanos0710/plugin-isgy-intern/releases/latest/download/isgy-intern-plus-chromium.zip';
+  // Firefox: the public version on addons.mozilla.org (it can lag behind the GitHub release while in review).
+  const version = String((firefox ? rel.firefox?.version : rel.version) || '');
+  await chrome.storage.local.set({ updateCheckedAt: Date.now() });
+  const newer = /^\d+\.\d+\.\d+$/.test(version) && isNewer(version, chrome.runtime.getManifest().version);
+  // Chrome & Co. can't update a loaded folder by themselves: new zip, unpack over the old folder, reload.
+  const url = firefox ? rel.firefox.page : 'https://github.com/Stefanos0710/plugin-isgy-intern/releases/latest/download/isgy-intern-plus-chromium.zip';
   await chrome.storage.local.set({ update: newer ? { version, url, browser: firefox ? 'firefox' : 'chromium' } : null });
   chrome.action.setBadgeText({ text: newer ? '1' : '' });
   if (newer) chrome.action.setBadgeBackgroundColor({ color: '#e8730c' });

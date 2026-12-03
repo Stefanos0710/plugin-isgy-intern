@@ -355,7 +355,7 @@ export function homePage() {
       <div class="mo-pc__text">
         <h2 id="installieren-h">In 3 Schritten installiert</h2>
         <p class="t-lead inst-lead">Kein Bauen, kein Terminal. Auf Android läuft es in Firefox.</p>
-        <div class="btn-row inst-dl"><a class="btn btn--primary" href="${FIREFOX_XPI}">Für Firefox installieren</a><a class="btn btn--secondary" href="${CHROME_ZIP}" rel="noopener">ZIP für Chrome &amp; Co.</a><a class="btn btn--secondary" href="${ANDROID_DL}">Datei für Android</a></div>
+        <div class="btn-row inst-dl"><a class="btn btn--primary" href="${FIREFOX_XPI}">Für Firefox installieren</a><a class="btn btn--secondary" href="${CHROME_ZIP}" rel="noopener">ZIP für Chrome &amp; Co.</a><a class="btn btn--secondary" href="${ANDROID_DL}">Firefox für Android</a></div>
         <ol class="mo-pc__steps">
           <li class="mo-pc__step">
             <h3>Herunterladen</h3>

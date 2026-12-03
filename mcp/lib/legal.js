@@ -75,7 +75,7 @@ ${address(o)}
 
 <h2>7. Browser-Erweiterung</h2>
 <p>Die Erweiterung arbeitet <b>lokal in deinem Browser</b>. Ohne KI-Konto sendet sie keine Daten an mich oder Dritte. <b>Nur wenn du dich in ihren Einstellungen mit deinem KI-Konto anmeldest</b>, überträgt sie deine Aufgaben und Notizen, ihre Einstellungen sowie (bei Konten ohne gespeichertes Portal-Passwort) deine aktuelle isgy-intern-Sitzung (Cookies und Sitzungswert) an diesen Server. Abmelden in den Einstellungen beendet die Übertragung sofort.</p>
-<p>Unabhängig davon fragt die Erweiterung gelegentlich bei dieser Website die neueste Versionsnummer ab (<code>/api/version</code>, in Firefox außerdem <code>/updates.json</code> für automatische Updates). Dabei wird nichts außer der üblichen Verbindung (IP-Adresse, Browser) übertragen; der Hinweis lässt sich in den Einstellungen abschalten.</p>
+<p>Unabhängig davon fragt die Erweiterung gelegentlich bei dieser Website die neueste Versionsnummer ab (<code>/api/version</code>; Firefox bezieht Updates selbst von addons.mozilla.org). Dabei wird nichts außer der üblichen Verbindung (IP-Adresse, Browser) übertragen; der Hinweis lässt sich in den Einstellungen abschalten.</p>
 
 <h2>8. Cookies</h2>
 <p>Nur wenn du dich auf der Website in dein Konto einloggst, wird ein <b>technisch notwendiges Cookie</b> (<code>isgy_s</code>, 30 Tage, HttpOnly, SameSite) gesetzt, damit du angemeldet bleibst. Es enthält keine Tracking-Informationen. Rechtsgrundlage: § 25 Abs. 2 Nr. 2 TDDDG und Art. 6 Abs. 1 lit. b DSGVO. Einwilligungspflichtige Cookies setze ich nicht.</p>
