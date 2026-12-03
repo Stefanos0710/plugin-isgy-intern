@@ -915,16 +915,19 @@
   }
   step('replaceCodes', replaceCodes);
   step('hideClutter', hideClutter);
-  // Update notice (the background script checks GitHub at most every 12 h).
+  // Update notice (the background script asks the website at most every 6 h).
   step('update', async () => {
+    if (window !== top) return;
     await chrome.runtime.sendMessage('update-check').catch(() => {});
     const { update, updateDismissed } = await local.get(['update', 'updateDismissed']);
-    if (!update || updateDismissed === update.version) return;
-    const bar = document.createElement('div');
-    bar.id = 'ip-update';
-    const a = Object.assign(document.createElement('a'), { href: update.url, textContent: 'Herunterladen', target: '_blank', rel: 'noopener' });
-    const x = Object.assign(document.createElement('button'), { textContent: '×', title: 'Ausblenden', onclick: () => { bar.remove(); local.set({ updateDismissed: update.version }); } });
-    bar.append(`ISGY Intern Plus ${update.version} ist verfügbar. `, a, x);
+    const num = (v) => v.split('.').reduce((a, n) => a * 1000 + Number(n), 0); // 1.6.2 → 1006002
+    if (!update || num(update.version) <= num(chrome.runtime.getManifest().version) || updateDismissed === update.version) return;
+    const chromium = update.browser === 'chromium';
+    const bar = h('div', { id: 'ip-update' },
+      h('span', {}, `ISGY Intern Plus ${update.version} ist verfügbar.`,
+        chromium ? h('small', {}, ' ZIP entpacken, den alten Ordner damit ersetzen und unter chrome://extensions auf ↻ (Neu laden) tippen.') : null),
+      h('a', { href: update.url, target: '_blank', rel: 'noopener' }, chromium ? 'Herunterladen' : 'Jetzt installieren'),
+      h('button', { title: 'Ausblenden', 'aria-label': 'Ausblenden', onclick: () => { bar.remove(); local.set({ updateDismissed: update.version }); } }, '×'));
     document.body.append(bar);
   });
 })();

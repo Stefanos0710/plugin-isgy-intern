@@ -604,6 +604,12 @@ await step('login page shows the real logo of the connecting assistant', async (
   }
 });
 
+await step('Firefox update manifest only offers signed files', async () => {
+  const { updatesJson, GECKO_ID } = await import('../lib/site.js');
+  assert.deepEqual(updatesJson({ version: '1.6.2', firefox: 'https://x/a.xpi' }).addons[GECKO_ID].updates, [{ version: '1.6.2', update_link: 'https://x/a.xpi' }]);
+  assert.deepEqual(updatesJson({ version: '1.6.3', firefox: null }).addons[GECKO_ID].updates, []);
+});
+
 await step('download buttons send other browsers to Firefox', async () => {
   const go = async (path, ua) => { const r = await fetch(BASE + path, { redirect: 'manual', headers: { 'user-agent': ua } }); assert.equal(r.status, 302); assert.match(r.headers.get('cache-control'), /no-store/); return r.headers.get('location'); };
   const chrome = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';

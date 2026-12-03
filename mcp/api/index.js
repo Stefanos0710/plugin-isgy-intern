@@ -5,7 +5,7 @@ import { kontoGet, kontoPost, extApi } from '../lib/konto.js';
 import { mcpPage, errorPage } from '../lib/pages.js';
 import { homePage } from '../lib/home.js';
 import { impressumPage, datenschutzPage } from '../lib/legal.js';
-import { SITE, LEGACY_HOSTS, FIREFOX_FILE, getFirefox, verification, asset, robotsTxt, sitemapXml, manifestJson, llmsTxt } from '../lib/site.js';
+import { SITE, LEGACY_HOSTS, FIREFOX_FILE, getFirefox, latestRelease, updatesJson, verification, asset, robotsTxt, sitemapXml, manifestJson, llmsTxt } from '../lib/site.js';
 import { loadPdfjs } from '../lib/portal.js';
 
 const CORS = {
@@ -169,6 +169,11 @@ export default async function handler(req, res) {
       const r = await fetch(FIREFOX_FILE);
       if (!r.ok) return send(res, 502, errorPage('Download nicht erreichbar', 'GitHub antwortet gerade nicht. Versuch es gleich noch einmal.'), PAGE_HEADERS);
       return send(res, 200, Buffer.from(await r.arrayBuffer()), { 'Content-Type': 'application/x-xpinstall', 'Content-Disposition': 'inline; filename="isgy-intern-plus.xpi"', 'Cache-Control': 'private, no-store' });
+    }
+    if ((path === '/updates.json' || path === '/api/version') && (m === 'GET' || m === 'HEAD')) {
+      const rel = await latestRelease().catch(() => null);
+      if (!rel) return send(res, 502, { error: 'GitHub nicht erreichbar.' }, { 'Cache-Control': 'no-store' });
+      return send(res, 200, path === '/updates.json' ? updatesJson(rel) : rel, { 'Cache-Control': 'public, max-age=300, s-maxage=600' });
     }
     if (path === '/health') {
       // Also proves the pdf.js bundle (only loaded lazily for the Kürzel list) made it into the deployment.

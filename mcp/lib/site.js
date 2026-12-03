@@ -12,6 +12,30 @@ export const FIREFOX_XPI = '/download/firefox.xpi';
 // Assets of the newest GitHub release (fixed names, so the links never change): Chrome & Co. and Firefox for Android.
 export const CHROME_ZIP = `${REPO}/releases/latest/download/isgy-intern-plus-chromium.zip`;
 export const FIREFOX_FILE = `${REPO}/releases/latest/download/isgy-intern-plus-firefox.xpi`;
+export const GECKO_ID = 'isgy-intern-plus@stefanos0710.github.io'; // same as in build.mjs
+
+// Newest release for the extension's update check (/api/version) and Firefox's automatic updates (/updates.json,
+// the manifest's update_url). Asked here instead of the GitHub API from every browser: a school network shares one
+// IP, and GitHub allows 60 API calls per hour and IP. Cached per instance and by the CDN.
+let latestCache = { at: 0, value: null };
+export async function latestRelease() {
+  if (latestCache.value && Date.now() - latestCache.at < 5 * 60e3) return latestCache.value;
+  const repo = new URL(REPO).pathname.slice(1);
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'isgy-intern-plus', ...(process.env.GITHUB_TOKEN ? { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}) },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) { if (latestCache.value) return latestCache.value; throw new Error('GitHub ' + r.status); }
+  const rel = await r.json();
+  const version = String(rel.tag_name || '').replace(/^v/, '');
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Keine Versionsnummer im neuesten Release.');
+  // Firefox only installs files signed by Mozilla, which may come later than the release.
+  const xpi = `isgy-intern-plus-${version}-firefox.xpi`;
+  const firefox = (rel.assets || []).some((a) => a.name === xpi) ? `${REPO}/releases/download/v${version}/${xpi}` : null;
+  latestCache = { at: Date.now(), value: { version, firefox } };
+  return latestCache.value;
+}
+export const updatesJson = ({ version, firefox }) => ({ addons: { [GECKO_ID]: { updates: firefox ? [{ version, update_link: firefox }] : [] } } });
 // Android button: Firefox for Android gets the release file; other browsers are sent to get Firefox first.
 export const ANDROID_DL = '/download/android';
 // Where to get Firefox when a download link is opened in another browser (the .xpi only installs in Firefox).

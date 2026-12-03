@@ -74,33 +74,40 @@ async function aiSync({ session, notes }, sender) {
 }
 const stableJson = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 
-// Update notice: GitHub's latest release vs. the installed version. Only the version number is compared; no user data is sent.
-const REPO = 'Stefanos0710/plugin-isgy-intern';
+// Update notice: the newest release (asked from the project's website, which caches GitHub: at school many browsers share
+// one IP, and GitHub's API allows only 60 calls per hour and IP) vs. the installed version. No user data is sent.
+// Firefox installs updates by itself through update_url (build.mjs); the notice also covers versions before 1.6.2.
+const SITE = 'https://isgy-intern-plus.vercel.app';
 const isNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 async function checkUpdate() {
   const { updateCheck = true } = await chrome.storage.sync.get('updateCheck');
   const { updateCheckedAt = 0 } = await chrome.storage.local.get('updateCheckedAt');
   if (!updateCheck) { chrome.action.setBadgeText({ text: '' }); return chrome.storage.local.remove('update'); }
-  if (Date.now() - updateCheckedAt < 12 * 36e5) return;
-  await chrome.storage.local.set({ updateCheckedAt: Date.now() });
-  const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (Date.now() - updateCheckedAt < 6 * 36e5) return;
+  // A failed check is tried again after an hour, not only after the next 6 hours.
+  await chrome.storage.local.set({ updateCheckedAt: Date.now() - 5 * 36e5 });
+  const r = await fetch(SITE + '/api/version');
   if (!r.ok) return;
   const rel = await r.json();
-  const version = String(rel.tag_name || '').replace(/^v/, '');
+  const version = String(rel.version || '');
   if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+  await chrome.storage.local.set({ updateCheckedAt: Date.now() });
   const firefox = chrome.runtime.getURL('').startsWith('moz-');
-  const file = firefox ? 'isgy-intern-plus-firefox.xpi' : 'isgy-intern-plus-chromium.zip';
-  // Firefox only installs files signed by Mozilla, which may come later than the release: announce the update once the
-  // signed file of exactly this version (isgy-intern-plus-<version>-firefox.xpi) is attached.
-  const ready = !firefox || (rel.assets || []).some((a) => a.name === `isgy-intern-plus-${version}-firefox.xpi`);
-  const newer = ready && isNewer(version, chrome.runtime.getManifest().version);
-  await chrome.storage.local.set({ update: newer ? { version, url: `https://github.com/${REPO}/releases/latest/download/${file}` } : null });
+  const android = firefox && /Android/i.test(navigator.userAgent);
+  // Firefox only installs files signed by Mozilla, which may come later than the release: announce it once that file exists.
+  const newer = (!firefox || !!rel.firefox) && isNewer(version, chrome.runtime.getManifest().version);
+  // Firefox: the website serves the signed file so that Firefox installs it on a click. Chrome & Co. can't update a
+  // loaded folder by themselves: new zip, unpack over the old folder, reload.
+  const url = android ? SITE + '/download/android' : firefox ? SITE + '/download/firefox.xpi'
+    : 'https://github.com/Stefanos0710/plugin-isgy-intern/releases/latest/download/isgy-intern-plus-chromium.zip';
+  await chrome.storage.local.set({ update: newer ? { version, url, browser: firefox ? 'firefox' : 'chromium' } : null });
   chrome.action.setBadgeText({ text: newer ? '1' : '' });
   if (newer) chrome.action.setBadgeBackgroundColor({ color: '#e8730c' });
 }
 const safeCheck = () => checkUpdate().catch(() => {});
 chrome.runtime.onStartup.addListener(safeCheck);
-chrome.runtime.onInstalled.addListener(safeCheck);
+// After an update the old notice must go at once (it used to stay until the next check, up to 12 hours later).
+chrome.runtime.onInstalled.addListener(() => chrome.storage.local.remove(['update', 'updateCheckedAt']).then(safeCheck));
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg === 'update-check') { checkUpdate().catch(() => {}).then(() => reply(true)); return true; }
